@@ -1058,6 +1058,38 @@ test("every problem names a way forward", () => {
       "retry",
     ],
     ["Codex timed out during turn/start", "chatgpt", "failed", "retry"],
+    [
+      "Sign in with Antigravity in Opensky Settings.",
+      "antigravity",
+      "signedOut",
+      "setup:antigravity",
+    ],
+    [
+      "Antigravity rate limit reached. Try again shortly.",
+      "antigravity",
+      "limit",
+      "setup:ai",
+    ],
+    [
+      "Antigravity refused the request. It may not be available in your location or on your account.",
+      "antigravity",
+      "refused",
+      "retry",
+    ],
+    ["Antigravity disconnected.", "antigravity", "failed", "retry"],
+    [
+      "Antigravity stopped. Update the Antigravity CLI and retry.",
+      "antigravity",
+      "failed",
+      "retry",
+    ],
+    ["Antigravity timed out.", "antigravity", "failed", "retry"],
+    [
+      "Could not reach Antigravity. Check your network or proxy settings.",
+      "antigravity",
+      "offline",
+      "retry",
+    ],
     // Here, nothing got through.
     ["Gemini Live connection timed out.", "gemini", "offline", "retry"],
     [

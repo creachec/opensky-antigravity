@@ -122,6 +122,7 @@ test("local providers are only used when chosen", () => {
   assert.equal(ollama.model, "qwen3-vl:2b-instruct");
   assert.equal(ollama.key, "");
   assert.equal(selectProvider({ provider: "chatgpt" }, {}).model, "");
+  assert.equal(selectProvider({ provider: "antigravity" }, {}).model, "");
   assert.throws(
     () => selectProvider({ provider: "openrouter" }, {}),
     /Set OPENROUTER_API_KEY to use openrouter\./,
@@ -383,6 +384,25 @@ test("a failed request exits 1 with the message on stderr", async () => {
   assert.equal(await run.code, 1);
   assert.equal(run.stdout(), "");
   assert.equal(run.stderr(), "Check your Fake API key.\n");
+});
+
+test("an Antigravity sign-in error adds the CLI hint", async () => {
+  class AntigravityStub extends FakeClient {
+    async ask() {
+      this.fail("Sign in with Antigravity in Opensky Settings.");
+    }
+  }
+  const run = harness({
+    argv: ["--provider", "antigravity", "anything"],
+    env: {},
+    table: { antigravity: { Client: () => AntigravityStub } },
+  });
+  assert.equal(await run.code, 1);
+  assert.equal(run.stdout(), "");
+  assert.equal(
+    run.stderr(),
+    "Sign in with Antigravity in Opensky Settings. Run agy to sign in first.\n",
+  );
 });
 
 test("--json reports errors as events", async () => {

@@ -101,7 +101,7 @@ function aiLine() {
 }
 function aiStatus() {
   const id = prefs.provider;
-  if (id === "chatgpt") return tr("Signed in");
+  if (id === "chatgpt" || id === "antigravity") return tr("Signed in");
   if (["here", "ollama", "studio", "minicpm"].includes(id))
     return tr("On {computer}", { computer: here() });
   const saved = prefs.credentials[id];
@@ -261,9 +261,14 @@ const pages = {
   ai() {
     const service = serviceFor(prefs.provider);
     const chat = prefs.provider === "chatgpt";
+    const antigravity = prefs.provider === "antigravity";
     const list = chat
       ? chatModels.map((m) => ({ ...m, connection: "chatgpt" }))
-      : (service?.models || []).filter((m) => !m.live || m.id === prefs.model);
+      : antigravity
+        ? antigravityModels.map((m) => ({ ...m, connection: "antigravity" }))
+        : (service?.models || []).filter(
+            (m) => !m.live || m.id === prefs.model,
+          );
     const current = prefs.provider + " " + prefs.model;
     const key = (m) => m.connection + " " + m.id;
     if (prefs.model && !list.some((m) => key(m) === current))
@@ -300,6 +305,7 @@ const pages = {
           }),
         ),
       (chat ||
+        antigravity ||
         browsable.includes(prefs.provider) ||
         ["custom", "ollama"].includes(prefs.provider)) &&
         section("models", tr("More models"), ""),
@@ -353,18 +359,21 @@ const pages = {
             .filter(
               (m) =>
                 m.id.toLowerCase().includes(query) ||
-                modelName(m.id).toLowerCase().includes(query),
+                (m.name || modelName(m.id)).toLowerCase().includes(query),
             )
             .slice(0, 60);
           list.replaceChildren(
             shown.length
               ? choices(
                   tr("Model"),
-                  shown.map((m) => ({
-                    value: m.id,
-                    title: modelName(m.id),
-                    detail: modelName(m.id) === m.id ? "" : m.id,
-                  })),
+                  shown.map((m) => {
+                    const label = m.name || modelName(m.id);
+                    return {
+                      value: m.id,
+                      title: label,
+                      detail: label === m.id ? "" : m.id,
+                    };
+                  }),
                   prefs.model,
                   attempt(async (id) => {
                     // You can leave this page while the server checks a model.
@@ -410,6 +419,11 @@ const pages = {
       );
     return [
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
+      opens(
+        "Antigravity",
+        tr("Uses your Google Antigravity account"),
+        setup("antigravity"),
+      ),
       opens(
         tr("On {computer}", { computer: here() }),
         tr("Private and free. One 1.9 GB download."),

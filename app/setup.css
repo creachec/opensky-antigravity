@@ -330,12 +330,13 @@ h1 {
   margin-top: 1px;
 }
 
-/* Four ways to connect an AI */
+/* Five ways to connect an AI */
 .ways {
   display: grid;
   gap: 12px;
+  grid-auto-flow: column;
   grid-template-columns: 1.12fr 1fr;
-  grid-template-rows: repeat(3, 1fr);
+  grid-template-rows: repeat(6, 1fr);
   height: 322px;
   left: 72px;
   position: absolute;
@@ -349,6 +350,9 @@ h1 {
   box-shadow: inset 0 0 0 1px var(--color-line);
   display: flex;
   gap: 16px;
+  grid-column: 2;
+  grid-row: span 2;
+  min-height: 0;
   padding: 12px 18px;
   text-align: left;
   transition:
@@ -380,31 +384,46 @@ h1 {
   line-height: 1.4;
   margin-top: 2px;
 }
-.way.big {
+.way.big,
+.way.account {
   align-items: flex-start;
+  flex-direction: column;
+  gap: 6px;
+  grid-column: 1;
+  grid-row: span 3;
+  padding: 14px 20px;
+  position: relative;
+}
+.way.big {
   background: linear-gradient(
     165deg,
     var(--color-sky),
     var(--color-accent) 55%,
     var(--color-indigo)
   );
-  flex-direction: column;
   grid-row: 1 / 4;
-  padding: 26px;
+}
+.way.account {
+  grid-row: 4 / 7;
+}
+.way.big > svg,
+.way.account > svg {
+  margin-bottom: auto;
+  width: 28px;
 }
 .way.big > svg {
   color: var(--color-text);
-  margin-bottom: auto;
-  width: 34px;
 }
 .way.big strong {
   font-size: var(--size-title);
   letter-spacing: -0.022em;
+  line-height: 1.15;
 }
 .way.big small {
   color: var(--color-text);
-  font-size: var(--size-body);
-  margin-top: 4px;
+  font-size: var(--size-label);
+  line-height: 1.35;
+  margin-top: 2px;
 }
 .way em {
   background: var(--color-fill-hover);
@@ -412,13 +431,10 @@ h1 {
   font-size: var(--size-caption);
   font-style: normal;
   font-weight: 620;
-  padding: 5px 11px;
+  padding: 4px 10px;
   position: absolute;
-  right: 20px;
-  top: 24px;
-}
-.way.big {
-  position: relative;
+  right: 16px;
+  top: 14px;
 }
 
 /* Cards */

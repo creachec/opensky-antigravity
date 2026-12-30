@@ -34,6 +34,7 @@ const heights = {
   voice: 0.12,
   ai: 0.24,
   chatgpt: 0.24,
+  antigravity: 0.24,
   local: 0.24,
   key: 0.24,
   server: 0.24,
@@ -54,6 +55,7 @@ const path = () => [
 const place = {
   voice: "mic",
   chatgpt: "ai",
+  antigravity: "ai",
   local: "ai",
   key: "ai",
   server: "ai",
@@ -363,6 +365,13 @@ const screens = {
           tr("Best for most people"),
         ),
         way(
+          "account",
+          "antigravity",
+          "Antigravity",
+          tr("Use your Google Antigravity account. No API key needed."),
+          "antigravity",
+        ),
+        way(
           "",
           "here",
           tr("Keep it on {computer}", { computer: here() }),
@@ -497,6 +506,149 @@ const screens = {
       next.focus();
     } catch (error) {
       if (current()) go("chatgpt", reason(error));
+    }
+  },
+  async antigravity() {
+    if (trouble) {
+      const cliProblem =
+        trouble === "Install the Antigravity CLI first, then try again." ||
+        trouble ===
+          "This needs a newer Antigravity CLI. Update agy and try again.";
+      const hint =
+        trouble === "Install the Antigravity CLI first, then try again."
+          ? "antigravity.google"
+          : trouble ===
+              "This needs a newer Antigravity CLI. Update agy and try again."
+            ? "agy"
+            : undefined;
+      show(
+        copy(
+          tr("Connect Antigravity"),
+          tr("Nothing has changed. You can try again or choose another way."),
+          true,
+        ),
+        h(
+          ".card.in.d2",
+          null,
+          line(
+            "no",
+            tr(cliProblem ? "Check Antigravity CLI" : "Sign in"),
+            tr(trouble),
+            hint,
+          ),
+        ),
+        foot(
+          link(tr("Choose another way"), () => go("ai")),
+          primary(tr("Try again"), () => go("antigravity")),
+        ),
+      );
+      return;
+    }
+    const check = line(
+      "go",
+      tr("Check Antigravity CLI"),
+      tr("Uses agy on this computer"),
+    );
+    const sign = line(
+      "",
+      tr("Sign in with Google"),
+      tr("Opens in your browser"),
+    );
+    const pick = line(
+      "",
+      tr("Pick the best model on your plan"),
+      tr("Needs to see the screen and answer quickly"),
+    );
+    const next = primary(tr("Use Antigravity"), null, { disabled: true });
+    show(
+      copy(
+        tr("Connect Antigravity"),
+        tr(
+          "Your voice stays on this computer. Screenshots and requests go to Google Antigravity.",
+        ),
+        true,
+      ),
+      h(".card.in.d2", null, check, sign, pick),
+      foot(next),
+    );
+    const mine = token;
+    const current = () => mine === token;
+    try {
+      let state = await sky.invoke("antigravityAccount", false);
+      if (!current()) return;
+      if (state?.missing)
+        throw Error("Install the Antigravity CLI first, then try again.");
+      if (state?.outdated)
+        throw Error(
+          "This needs a newer Antigravity CLI. Update agy and try again.",
+        );
+      if (!state?.ok) {
+        if (state?.signedIn === false) {
+          check.state("ok", tr("Antigravity CLI is ready"));
+          sign.state("go", tr("Waiting for you"));
+          state = await sky.invoke("antigravityAccount", true);
+          if (!current()) return;
+          if (state?.missing)
+            throw Error("Install the Antigravity CLI first, then try again.");
+          if (state?.outdated)
+            throw Error(
+              "This needs a newer Antigravity CLI. Update agy and try again.",
+            );
+          if (!state?.ok)
+            throw Error(
+              state?.error ||
+                "Antigravity did not finish signing in. Try again.",
+            );
+        } else {
+          throw Error(state?.error || "Antigravity request failed.");
+        }
+      } else {
+        check.state("ok", tr("Antigravity CLI is ready"));
+      }
+      sign.state("ok", tr("Signed in with Antigravity"));
+      pick.state("go");
+      const models = Array.isArray(state.models) ? state.models : [];
+      // Signing in again doesn't change the model somebody chose.
+      const chosen = prefs.models?.antigravity;
+      const best =
+        [chosen, ...antigravityModels.map((m) => m.id)]
+          .map((id) => models.find((m) => m.id === id))
+          .find(Boolean) || models[0];
+      if (!best)
+        throw Error("Your plan has no model that can see the screen yet.");
+      const label = best.name || modelName(best.id);
+      pick.state("ok", label);
+      pick.querySelector("small").textContent = tr(
+        best.id === chosen
+          ? "Opensky keeps {model}. You can change it in Settings."
+          : "Opensky picked {model}. You can change it in Settings.",
+        { model: label },
+      );
+      next.onclick = async () => {
+        if (!current() || next.disabled) return;
+        next.disabled = true;
+        next.textContent = tr("Checking…");
+        try {
+          const saved = await sky.invoke("connect", {
+            connection: "antigravity",
+            model: best.id,
+          });
+          if (!current()) return;
+          if (!saved) {
+            next.disabled = false;
+            next.textContent = tr("Use Antigravity");
+            return;
+          }
+          prefs = saved;
+          after();
+        } catch (error) {
+          if (current()) go("antigravity", reason(error));
+        }
+      };
+      next.disabled = false;
+      next.focus();
+    } catch (error) {
+      if (current()) go("antigravity", reason(error));
     }
   },
   async local() {

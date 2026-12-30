@@ -33,6 +33,7 @@ const providers = {
   },
   ollama: { Client: () => require("../local-vision") },
   chatgpt: { Client: () => require("../codex").Subscription },
+  antigravity: { Client: () => require("../antigravity").Antigravity },
 };
 
 const usageError = (message) => Object.assign(Error(message), { exit: 2 });
@@ -297,6 +298,11 @@ function createSession({
       client = null;
       if (provider.id === "chatgpt" && /Sign in with ChatGPT/.test(message))
         message += " Run codex login first.";
+      if (
+        provider.id === "antigravity" &&
+        /Sign in with Antigravity/.test(message)
+      )
+        message += " Run agy to sign in first.";
       settle(current, { ok: false, message });
     },
   };

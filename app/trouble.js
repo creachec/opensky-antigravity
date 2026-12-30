@@ -38,7 +38,7 @@ const unseen =
 // The service or its program stopped, failed or never answered. Neither the
 // internet, the key nor the sign-in has to do with it.
 const silent =
-  /^(?:Gemini Live (?:stopped|timed out|refused|is temporarily)|OpenAI Realtime (?:refused|is temporarily)|Codex (?:disconnected|timed out)|.+ returned 5\d\d\.$)/;
+  /^(?:Gemini Live (?:stopped|timed out|refused|is temporarily)|OpenAI Realtime (?:refused|is temporarily)|Codex (?:disconnected|timed out)|Antigravity (?:disconnected|stopped|timed out)|.+ returned 5\d\d\.$)/;
 
 function kind(message, connection) {
   // Whoever runs the server can put this right. Trying again can’t.
@@ -64,6 +64,22 @@ function kind(message, connection) {
       return "signedOut";
     if (/usage limit|rate limit|quota|limit reached/i.test(message))
       return "limit";
+  }
+  if (connection === "antigravity") {
+    if (
+      /sign in with antigravity|authentication required|not authenticated|sign in again/i.test(
+        message,
+      )
+    )
+      return "signedOut";
+    if (
+      /rate limit|quota|usage limit|out of credit|over its limit|429/i.test(
+        message,
+      )
+    )
+      return "limit";
+    if (/refused|not available|location|on your account/i.test(message))
+      return "refused";
   }
   // Its advice names the network too, but the server did answer.
   if (/server certificate/.test(message)) return "other";
@@ -151,12 +167,20 @@ function trouble(message, { connection, platform, tr, original = message }) {
       left: dismiss("Stop"),
       right: { label: "Carry on", act: "carry" },
     },
-    signedOut: {
-      title: "ChatGPT needs you to sign in",
-      text: "Sign in to carry on. Your settings are still here.",
-      left: dismiss("Not now"),
-      right: { label: "Sign in", act: "setup:chatgpt" },
-    },
+    signedOut:
+      connection === "antigravity"
+        ? {
+            title: "Antigravity needs you to sign in",
+            text: "Your sign-in expired, or Antigravity couldn’t refresh it.",
+            left: dismiss("Not now"),
+            right: { label: "Sign in again", act: "setup:antigravity" },
+          }
+        : {
+            title: "ChatGPT needs you to sign in",
+            text: "Sign in to carry on. Your settings are still here.",
+            left: dismiss("Not now"),
+            right: { label: "Sign in", act: "setup:chatgpt" },
+          },
     outdated: {
       title: "ChatGPT needs a newer connector",
       text: "The one on {computer} is too old for this model. Opensky adds its own and leaves yours as it is.",
@@ -172,9 +196,11 @@ function trouble(message, { connection, platform, tr, original = message }) {
           ? /more credits/.test(original)
             ? "Upgrade your plan or add credits with ChatGPT, or use another AI. Quick commands still work."
             : "It comes back when your plan resets. Quick commands still work."
-          : own
-            ? "Check your credit there, or try again soon. Quick commands still work."
-            : "Check your credit with {service}, or try again soon. Quick commands still work.",
+          : connection === "antigravity"
+            ? "Your Antigravity account hit its usage limit for now."
+            : own
+              ? "Check your credit there, or try again soon. Quick commands still work."
+              : "Check your credit with {service}, or try again soon. Quick commands still work.",
       left: dismiss("OK"),
       right: another,
     },
@@ -223,7 +249,10 @@ function trouble(message, { connection, platform, tr, original = message }) {
     },
     refused: {
       title: "That didn’t work",
-      text: original,
+      text:
+        connection === "antigravity"
+          ? "Antigravity isn’t available here or on this account. Switch to another AI in Settings."
+          : original,
       left: another,
       right: retry,
     },

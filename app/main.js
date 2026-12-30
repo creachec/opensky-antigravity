@@ -84,6 +84,11 @@ const {
 const { WhisperServer } = require("./whisper");
 const { Wake } = require("./wake");
 const { Subscription, Server } = require("./codex");
+const {
+  Antigravity,
+  Server: AntigravityServer,
+  command: antigravityCommand,
+} = require("./antigravity");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -217,6 +222,7 @@ function heardBy(models) {
   return models;
 }
 let auth;
+let antigravityAuth;
 async function account(login) {
   auth?.close("Sign-in cancelled.");
   const client = (auth = new Server());
@@ -256,6 +262,78 @@ async function account(login) {
   } finally {
     client.close();
     if (auth === client) auth = null;
+  }
+}
+function cancelAntigravityAuth() {
+  const previous = antigravityAuth;
+  antigravityAuth = null;
+  previous?.close("Sign-in cancelled.");
+}
+async function antigravityAccount(login) {
+  cancelAntigravityAuth();
+  try {
+    antigravityCommand();
+  } catch {
+    return {
+      ok: false,
+      missing: true,
+      error: "Install the Antigravity CLI first, then try again.",
+    };
+  }
+  let server;
+  try {
+    server = antigravityAuth = new AntigravityServer({ isolate: true });
+    await server.open();
+    if (antigravityAuth !== server)
+      return { ok: false, error: "Sign-in cancelled." };
+    if (server.outdated)
+      return {
+        ok: false,
+        outdated: true,
+        error: "This needs a newer Antigravity CLI. Update agy and try again.",
+      };
+    let state = await server.probe(login);
+    if (antigravityAuth !== server)
+      return { ok: false, error: "Sign-in cancelled." };
+    if (!state?.signedIn) {
+      if (!login)
+        return {
+          ok: false,
+          signedIn: false,
+          error: "Sign in with Antigravity in Opensky Settings.",
+        };
+      await server.authenticate();
+      if (antigravityAuth !== server)
+        return { ok: false, error: "Sign-in cancelled." };
+      state = await server.probe(false);
+      if (antigravityAuth !== server)
+        return { ok: false, error: "Sign-in cancelled." };
+      if (!state?.signedIn)
+        return {
+          ok: false,
+          signedIn: false,
+          error: "Antigravity did not finish signing in. Try again.",
+        };
+    }
+    const models = Array.isArray(state.models) ? state.models : [];
+    if (!models.length)
+      return {
+        ok: false,
+        error: "Select an available Antigravity model in Settings.",
+      };
+    return { ok: true, models, version: server.version };
+  } catch (error) {
+    if (server && antigravityAuth !== server)
+      return { ok: false, error: "Sign-in cancelled." };
+    return {
+      ok: false,
+      error: error?.message || "Antigravity request failed.",
+    };
+  } finally {
+    if (server) {
+      if (antigravityAuth === server) antigravityAuth = null;
+      server.close();
+    }
   }
 }
 const localOnlyMessage = "Try scroll, screenshot, open or label.";
@@ -1167,6 +1245,7 @@ setupHandler("set", (event, name, value) => {
   return change(name, value);
 });
 handle("account", (login) => account(login === true));
+handle("antigravityAccount", (login) => antigravityAccount(login === true));
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -1197,9 +1276,14 @@ const onboard = (next) => ({
 let keyRevision = 0;
 function remember(step) {
   keyRevision++;
+  if (step !== "antigravity") cancelAntigravityAuth();
   const next = setOption(config, "setupStep", step);
   write(["practice", "ready"].includes(step) ? onboard(next) : next);
   presence?.refresh();
+}
+function setupClosed() {
+  cancelAntigravityAuth();
+  refreshSettings();
 }
 handle("setup", async (action, value) => {
   if (action === "cancelKey") {
@@ -1311,9 +1395,10 @@ handle("connect", async (choice) => {
   const original = config;
   let next = prepare();
   const secret = readKey(connection, next, safeStorage, providerEnv);
-  // Setup chooses from the signed-in catalog. A ChatGPT shortcut in
-  // Settings can name a model this account doesn't offer.
-  const checkModel = same && connection === "chatgpt";
+  // Antigravity always checks the signed-in CLI catalog before saving.
+  // A ChatGPT shortcut in Settings can name a model this account doesn't offer.
+  const checkModel =
+    connection === "antigravity" || (same && connection === "chatgpt");
   // Setup tests the selection before sending the address. More models in
   // Settings reuses the saved address and has only fetched the catalogue.
   const checkLocal =
@@ -1334,13 +1419,20 @@ handle("connect", async (choice) => {
       (!key || (!keyWindow?.isDestroyed() && revision === keyRevision));
     try {
       if (checkModel) {
-        const available = await account(false);
-        if (!available.some((m) => m.id === model))
-          throw Error(
-            (await codex.inspect()).outdated
-              ? "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Opensky adds it."
-              : "Select an available ChatGPT vision model in Settings.",
-          );
+        if (connection === "chatgpt") {
+          const available = await account(false);
+          if (!available.some((m) => m.id === model))
+            throw Error(
+              (await codex.inspect()).outdated
+                ? "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Opensky adds it."
+                : "Select an available ChatGPT vision model in Settings.",
+            );
+        } else {
+          const res = await antigravityAccount(false);
+          if (!res.ok) throw Error(res.error);
+          if (!res.models.some((m) => m.id === model))
+            throw Error("Select an available Antigravity model in Settings.");
+        }
       } else if (checkLocal) {
         const { models } = await inspectServer(
           next.customBaseUrl,
@@ -1422,6 +1514,11 @@ handle("models", async () => {
     deepseek: async () =>
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
+    antigravity: async () => {
+      const res = await antigravityAccount(false);
+      if (!res.ok) throw Error(res.error);
+      return res.models;
+    },
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
     custom: async () =>
@@ -1432,7 +1529,13 @@ handle("models", async () => {
         )
       ).models.filter((m) => m.sees !== false && !m.busy),
   }[id];
-  return list ? (await list()).map((m) => ({ id: m.id })) : [];
+  return list
+    ? (await list()).map((m) =>
+        typeof m.name === "string" && m.name
+          ? { id: m.id, name: m.name }
+          : { id: m.id },
+      )
+    : [];
 });
 const openMicrophone = () =>
   shell.openExternal(
@@ -2682,6 +2785,7 @@ const steps = {
   "Thinking locally…": "Thinking",
   "Checking…": "Checking the result",
   "Connecting to ChatGPT…": "Connecting to ChatGPT",
+  "Connecting to Antigravity…": "Connecting to Antigravity",
 };
 function progress(text) {
   if (text === "Listening…") return ui("listening");
@@ -3489,6 +3593,7 @@ function connect() {
     throw Error("Check your " + serviceName(mode) + " API key.");
   const Client = {
     chatgpt: Subscription,
+    antigravity: Antigravity,
     openai: OpenAI,
     google: Google,
     api: Live,
@@ -3579,7 +3684,7 @@ function connect() {
     speed: config.speed,
     selected: (model, models) => {
       chosen = model;
-      heardBy(models);
+      if (mode === "chatgpt") heardBy(models);
       refreshSettings();
     },
     audioEnabled: !!config.routerAudio,
@@ -4584,6 +4689,7 @@ function cleanup() {
   live = null;
   auth?.close();
   auth = null;
+  cancelAntigravityAuth();
   whisper?.close();
   onDevice?.close();
   setup?.close();
@@ -4717,7 +4823,7 @@ else
             },
           ),
         opened: refreshSettings,
-        closed: refreshSettings,
+        closed: setupClosed,
         focusBar: (last) => {
           if (bar.isDestroyed() || busy || voice || reviewing()) return;
           bar.show();

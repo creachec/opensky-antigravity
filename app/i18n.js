@@ -1122,6 +1122,60 @@ const korean = {
   "Missing local transcript.": "음성 인식 결과를 받지 못했습니다.",
   "Codex request failed.":
     "ChatGPT 연결 프로그램이 요청을 처리하지 못했습니다.",
+  "Flagship reasoning model from your Antigravity plan.":
+    "Antigravity 요금제의 대표 추론 모델입니다.",
+  "Strong frontier model for complex desktop tasks.":
+    "복잡한 데스크톱 작업에 강한 최상위 모델입니다.",
+  "Fast and available on every Antigravity plan.":
+    "빠르며 모든 Antigravity 요금제에서 사용할 수 있습니다.",
+  "Install the Antigravity CLI first, then try again.":
+    "먼저 Antigravity CLI를 설치한 다음 다시 시도하세요.",
+  "This needs a newer Antigravity CLI. Update agy and try again.":
+    "최신 Antigravity CLI가 필요합니다. agy를 업데이트한 다음 다시 시도하세요.",
+  "Sign in with Antigravity in Opensky Settings.":
+    "Opensky 설정에서 Antigravity에 로그인하세요.",
+  "Could not launch Antigravity. Check the CLI installation.":
+    "Antigravity를 실행할 수 없습니다. CLI 설치 상태를 확인하세요.",
+  "Antigravity disconnected.": "Antigravity와의 연결이 끊어졌습니다.",
+  "Antigravity stopped. Update the Antigravity CLI and retry.":
+    "Antigravity가 중지되었습니다. Antigravity CLI를 업데이트하고 다시 시도하세요.",
+  "Antigravity timed out.": "Antigravity 응답 시간이 초과되었습니다.",
+  "Antigravity request failed.": "Antigravity 요청에 실패했습니다.",
+  "Antigravity refused the request. It may not be available in your location or on your account.":
+    "Antigravity가 요청을 거부했습니다. 현재 지역이나 계정에서 사용할 수 없는 상태일 수 있습니다.",
+  "Could not reach Antigravity. Check your network or proxy settings.":
+    "Antigravity에 연결할 수 없습니다. 네트워크 또는 프록시 설정을 확인하세요.",
+  "Select an available Antigravity model in Settings.":
+    "설정에서 사용 가능한 Antigravity 모델을 선택하세요.",
+  "Connecting to Antigravity…": "Antigravity 연결 중…",
+  "Connecting to Antigravity": "Antigravity에 연결 중",
+  "Antigravity ended the turn during an action.":
+    "Antigravity가 작업 도중에 응답을 끝냈습니다.",
+  "Antigravity sign-in timed out. Try again.":
+    "Antigravity 로그인 시간이 초과되었습니다. 다시 시도하세요.",
+  "Antigravity did not finish signing in. Try again.":
+    "Antigravity 로그인이 완료되지 않았습니다. 다시 시도하세요.",
+  "Antigravity needs you to sign in": "Antigravity에 로그인해야 합니다",
+  "Your sign-in expired, or Antigravity couldn’t refresh it.":
+    "로그인이 만료되었거나 Antigravity에서 새로 고치지 못했습니다.",
+  "Your Antigravity account hit its usage limit for now.":
+    "현재 Antigravity 계정의 사용 한도에 도달했습니다.",
+  "Antigravity isn’t available here or on this account. Switch to another AI in Settings.":
+    "현재 지역이나 이 계정에서는 Antigravity를 사용할 수 없습니다. 설정에서 다른 AI로 바꾸세요.",
+  "Sign in again": "다시 로그인",
+  "Uses your Google Antigravity account":
+    "Google Antigravity 계정을 사용합니다",
+  "Use your Google Antigravity account. No API key needed.":
+    "Google Antigravity 계정을 사용하세요. API 키가 필요하지 않습니다.",
+  "Connect Antigravity": "Antigravity 연결",
+  "Your voice stays on this computer. Screenshots and requests go to Google Antigravity.":
+    "음성은 이 컴퓨터에만 남습니다. 스크린샷과 요청은 Google Antigravity로 전송됩니다.",
+  "Check Antigravity CLI": "Antigravity CLI 확인",
+  "Uses agy on this computer": "이 컴퓨터의 agy를 사용합니다",
+  "Antigravity CLI is ready": "Antigravity CLI 준비됨",
+  "Sign in with Google": "Google로 로그인",
+  "Signed in with Antigravity": "Antigravity에 로그인됨",
+  "Use Antigravity": "Antigravity 사용",
 };
 
 const simplifiedChinese = {
@@ -2198,6 +2252,58 @@ const simplifiedChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "请使用以 https:// 开头的地址。否则只能连接你自己网络中的服务器。",
   "Codex request failed.": "ChatGPT 连接器未能处理请求。",
+  "Flagship reasoning model from your Antigravity plan.":
+    "Antigravity 套餐中的旗舰推理模型。",
+  "Strong frontier model for complex desktop tasks.":
+    "适合复杂桌面任务的强大前沿模型。",
+  "Fast and available on every Antigravity plan.":
+    "速度快，所有 Antigravity 套餐均可使用。",
+  "Install the Antigravity CLI first, then try again.":
+    "请先安装 Antigravity CLI，然后重试。",
+  "This needs a newer Antigravity CLI. Update agy and try again.":
+    "这需要更新的 Antigravity CLI。请更新 agy 后重试。",
+  "Sign in with Antigravity in Opensky Settings.":
+    "请在 Opensky 设置中登录 Antigravity。",
+  "Could not launch Antigravity. Check the CLI installation.":
+    "无法启动 Antigravity。请检查 CLI 的安装情况。",
+  "Antigravity disconnected.": "与 Antigravity 的连接已断开。",
+  "Antigravity stopped. Update the Antigravity CLI and retry.":
+    "Antigravity 已停止。请更新 Antigravity CLI 后重试。",
+  "Antigravity timed out.": "Antigravity 响应超时。",
+  "Antigravity request failed.": "Antigravity 请求失败。",
+  "Antigravity refused the request. It may not be available in your location or on your account.":
+    "Antigravity 拒绝了请求。你所在的地区或你的账户可能无法使用它。",
+  "Could not reach Antigravity. Check your network or proxy settings.":
+    "无法连接到 Antigravity。请检查网络或代理设置。",
+  "Select an available Antigravity model in Settings.":
+    "请在设置中选择可用的 Antigravity 模型。",
+  "Connecting to Antigravity…": "正在连接 Antigravity…",
+  "Connecting to Antigravity": "正在连接到 Antigravity",
+  "Antigravity ended the turn during an action.":
+    "Antigravity 在操作进行时结束了回复。",
+  "Antigravity sign-in timed out. Try again.": "Antigravity 登录超时，请重试。",
+  "Antigravity did not finish signing in. Try again.":
+    "Antigravity 未完成登录，请重试。",
+  "Antigravity needs you to sign in": "Antigravity 需要你登录",
+  "Your sign-in expired, or Antigravity couldn’t refresh it.":
+    "你的登录已过期，或 Antigravity 无法刷新登录状态。",
+  "Your Antigravity account hit its usage limit for now.":
+    "你的 Antigravity 账户目前已达到使用上限。",
+  "Antigravity isn’t available here or on this account. Switch to another AI in Settings.":
+    "当前地区或此账户无法使用 Antigravity。请在设置中切换为其他 AI。",
+  "Sign in again": "重新登录",
+  "Uses your Google Antigravity account": "使用你的 Google Antigravity 账户",
+  "Use your Google Antigravity account. No API key needed.":
+    "使用你的 Google Antigravity 账户，无需 API 密钥。",
+  "Connect Antigravity": "连接 Antigravity",
+  "Your voice stays on this computer. Screenshots and requests go to Google Antigravity.":
+    "你的声音保留在这台电脑上。屏幕截图和请求会发送给 Google Antigravity。",
+  "Check Antigravity CLI": "检查 Antigravity CLI",
+  "Uses agy on this computer": "使用这台电脑上的 agy",
+  "Antigravity CLI is ready": "Antigravity CLI 已就绪",
+  "Sign in with Google": "使用 Google 登录",
+  "Signed in with Antigravity": "已登录 Antigravity",
+  "Use Antigravity": "使用 Antigravity",
 };
 
 const traditionalChinese = {
@@ -3275,6 +3381,58 @@ const traditionalChinese = {
   "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
     "請使用以 https:// 開頭的位址。否則只能連接你自己網路中的伺服器。",
   "Codex request failed.": "ChatGPT 連接器無法處理請求。",
+  "Flagship reasoning model from your Antigravity plan.":
+    "Antigravity 方案中的旗艦推理模型。",
+  "Strong frontier model for complex desktop tasks.":
+    "適合複雜桌面任務的強大前沿模型。",
+  "Fast and available on every Antigravity plan.":
+    "速度快，所有 Antigravity 方案皆可使用。",
+  "Install the Antigravity CLI first, then try again.":
+    "請先安裝 Antigravity CLI，然後再試一次。",
+  "This needs a newer Antigravity CLI. Update agy and try again.":
+    "這需要較新的 Antigravity CLI。請更新 agy 後再試一次。",
+  "Sign in with Antigravity in Opensky Settings.":
+    "請在 Opensky 設定中登入 Antigravity。",
+  "Could not launch Antigravity. Check the CLI installation.":
+    "無法啟動 Antigravity。請檢查 CLI 的安裝狀態。",
+  "Antigravity disconnected.": "與 Antigravity 的連線已中斷。",
+  "Antigravity stopped. Update the Antigravity CLI and retry.":
+    "Antigravity 已停止。請更新 Antigravity CLI 後重試。",
+  "Antigravity timed out.": "Antigravity 回應逾時。",
+  "Antigravity request failed.": "Antigravity 要求失敗。",
+  "Antigravity refused the request. It may not be available in your location or on your account.":
+    "Antigravity 拒絕了要求。你所在的地區或你的帳號可能無法使用它。",
+  "Could not reach Antigravity. Check your network or proxy settings.":
+    "無法連線至 Antigravity。請檢查網路或 Proxy 設定。",
+  "Select an available Antigravity model in Settings.":
+    "請在設定中選擇可用的 Antigravity 模型。",
+  "Connecting to Antigravity…": "正在連線至 Antigravity…",
+  "Connecting to Antigravity": "正在連接到 Antigravity",
+  "Antigravity ended the turn during an action.":
+    "Antigravity 在操作進行時結束了回覆。",
+  "Antigravity sign-in timed out. Try again.": "Antigravity 登入逾時，請重試。",
+  "Antigravity did not finish signing in. Try again.":
+    "Antigravity 尚未完成登入，請重試。",
+  "Antigravity needs you to sign in": "Antigravity 需要你登入",
+  "Your sign-in expired, or Antigravity couldn’t refresh it.":
+    "你的登入已過期，或 Antigravity 無法重新整理登入狀態。",
+  "Your Antigravity account hit its usage limit for now.":
+    "你的 Antigravity 帳號目前已達到使用上限。",
+  "Antigravity isn’t available here or on this account. Switch to another AI in Settings.":
+    "目前地區或此帳號無法使用 Antigravity。請在設定中切換為其他 AI。",
+  "Sign in again": "重新登入",
+  "Uses your Google Antigravity account": "使用你的 Google Antigravity 帳號",
+  "Use your Google Antigravity account. No API key needed.":
+    "使用你的 Google Antigravity 帳號，不需 API 金鑰。",
+  "Connect Antigravity": "連接 Antigravity",
+  "Your voice stays on this computer. Screenshots and requests go to Google Antigravity.":
+    "你的聲音保留在這台電腦上。螢幕截圖和要求會傳送給 Google Antigravity。",
+  "Check Antigravity CLI": "檢查 Antigravity CLI",
+  "Uses agy on this computer": "使用這台電腦上的 agy",
+  "Antigravity CLI is ready": "Antigravity CLI 已就緒",
+  "Sign in with Google": "使用 Google 登入",
+  "Signed in with Antigravity": "已登入 Antigravity",
+  "Use Antigravity": "使用 Antigravity",
 };
 
 const translations = {

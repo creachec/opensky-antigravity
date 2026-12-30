@@ -98,6 +98,7 @@ const defaults = {
   studio: "",
   minicpm: "MiniCPM-o 4.5",
   chatgpt: "",
+  antigravity: "",
 };
 
 // Keep existing fallback priority so adding another key does not reroute requests.
@@ -314,6 +315,89 @@ function codexModels(data) {
         Number(b.preferred) - Number(a.preferred),
     );
 }
+const antigravityOrder = [
+  "gemini-4-neon",
+  "gemini-4-carbon",
+  "gemini-helium",
+  "gemini-4-hydrogen",
+];
+const antigravityVariant = /-(?:low|medium|high|xhigh)$/i;
+function antigravityModels(session) {
+  if (!session || typeof session !== "object") return [];
+  const rank = (id) => {
+    const i = antigravityOrder.indexOf(id);
+    return i < 0 ? antigravityOrder.length : i;
+  };
+  const sort = (list) =>
+    list.sort(
+      (a, b) =>
+        rank(a.id) - rank(b.id) ||
+        Number(b.preferred) - Number(a.preferred) ||
+        a.id.localeCompare(b.id),
+    );
+  const finalize = (list) => {
+    sort(list);
+    if (
+      list.length &&
+      !list.some((m) => m.preferred) &&
+      rank(list[0].id) < antigravityOrder.length
+    ) {
+      list[0].preferred = true;
+    }
+    return list;
+  };
+  if (Array.isArray(session.configOptions)) {
+    const option = session.configOptions.find((item) => item?.id === "model");
+    if (option && Array.isArray(option.options)) {
+      const current =
+        typeof option.currentValue === "string" ? option.currentValue : "";
+      const flat = option.options.flatMap((entry) =>
+        Array.isArray(entry?.options) ? entry.options : [entry],
+      );
+      const seen = new Set();
+      const list = [];
+      for (const entry of flat) {
+        const id = entry?.value;
+        if (!validModel("antigravity", id) || seen.has(id)) continue;
+        seen.add(id);
+        const name =
+          typeof entry.name === "string" && entry.name.trim()
+            ? entry.name.trim()
+            : id;
+        list.push({ id, name, preferred: !!current && id === current });
+      }
+      if (list.length) return finalize(list);
+    }
+  }
+  const available = session.models?.availableModels;
+  if (!Array.isArray(available)) return [];
+  const current =
+    typeof session.models?.currentModelId === "string"
+      ? session.models.currentModelId
+      : "";
+  const currentBase = current.replace(antigravityVariant, "");
+  const valid = available.filter((m) => validModel("antigravity", m?.modelId));
+  const rawIds = new Set(valid.map((m) => m.modelId));
+  const seen = new Set();
+  const list = [];
+  for (const entry of valid) {
+    const id = entry.modelId;
+    const base = id.replace(antigravityVariant, "");
+    if (base !== id && rawIds.has(base)) continue;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const name =
+      typeof entry.name === "string" && entry.name.trim()
+        ? entry.name.trim()
+        : id;
+    list.push({
+      id,
+      name,
+      preferred: !!current && (id === current || id === currentBase),
+    });
+  }
+  return finalize(list);
+}
 // One malformed catalog entry should not hide the other models. Strings also
 // have includes(), but only an array can declare individual capabilities.
 function hasCapability(list, name) {
@@ -347,6 +431,7 @@ module.exports = {
   validModel,
   hasCapability,
   codexModels,
+  antigravityModels,
   routerModels,
   liveModels,
   sharesNames,

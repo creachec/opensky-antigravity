@@ -9,17 +9,18 @@ const { translate } = require("../app/i18n");
 function settingsPages(prefs, catalog) {
   const sent = [];
   const asked = [];
-  const row = (kind) => (title, detail, _, props) => ({
+  const row = (kind) => (title, detail, action, props) => ({
     kind,
     title,
     detail: detail || "",
+    ...(typeof action === "function" ? { onclick: action } : {}),
     ...props,
   });
   const page = vm.createContext({
     window: { addEventListener() {} },
     panel: { addEventListener() {} },
     fail: assert.fail,
-    choices: (_, rows) => ({ rows }),
+    choices: (_, rows, current, change) => ({ rows, current, change }),
     $: () => ({ querySelector() {} }),
     h: () => ({
       value: "",
@@ -69,8 +70,9 @@ function settingsPages(prefs, catalog) {
   vm.runInContext("var prefs = saved", page);
   const open = (name) =>
     vm.runInContext(`pages.${name}()`, page).filter((r) => r?.title);
+  const all = (name) => vm.runInContext(`pages.${name}()`, page);
   const models = () => vm.runInContext("pages.models()", page);
-  return { open, sent, asked, models };
+  return { open, all, sent, asked, models };
 }
 
 test("More models finds the displayed name and the server ID beyond the first 60 rows", async () => {
@@ -283,6 +285,7 @@ test("never asking, a language or an AI needs the exact name", async () => {
     ["ask", "Never", "Neve"],
     ["language", "Slovenian", "Slovenia"],
     ["switch", "ChatGPT", "Chat GP"],
+    ["switch", "Antigravity", "Antigravit"],
   ]) {
     const { say, pressed } = spokenPage({ page, names: { [name]: {} } });
     await say(heard);
@@ -367,4 +370,77 @@ test("a long page scrolls by voice", async () => {
   assert.equal(settings.scrollTop, 80);
   await say("Scroll up", -600);
   assert.equal(settings.scrollTop, 0);
+});
+
+test("Antigravity settings show Signed in, suggested models, More models, and no Speed", () => {
+  const { open, all, asked } = settingsPages({
+    provider: "antigravity",
+    model: "gemini-4-hydrogen",
+    hears: "here",
+    credentials: {},
+  });
+  const rows = open("ai");
+  const account = rows.find((r) => r["data-page"] === "switch");
+  assert.equal(account.title, "Antigravity");
+  assert.equal(account.detail, "Signed in");
+  assert.equal(account.value, "Switch");
+  assert(rows.some((r) => r["data-page"] === "models"));
+  assert(!rows.some((r) => r.title === "Speed"));
+  assert(!rows.some((r) => r.title === "Live conversation"));
+
+  const list = all("ai").find((entry) => Array.isArray(entry?.rows));
+  assert.equal(list.current, "antigravity gemini-4-hydrogen");
+  assert.deepEqual(
+    Array.from(list.rows, (r) => r.value),
+    [
+      "antigravity gemini-4-neon",
+      "antigravity gemini-4-carbon",
+      "antigravity gemini-helium",
+      "antigravity gemini-4-hydrogen",
+    ],
+  );
+  assert.equal(list.rows[0].badge, "Suggested");
+  assert.equal(list.rows[3].detail, "The one you chose");
+  list.change("antigravity gemini-4-carbon");
+  assert.deepEqual(asked.at(-1), [
+    "connect",
+    { connection: "antigravity", model: "gemini-4-carbon" },
+  ]);
+
+  const voice = open("voice");
+  assert(
+    voice.some((r) =>
+      r.title.includes(
+        "Speech is turned into text on this computer. The sound is never saved or sent.",
+      ),
+    ),
+  );
+});
+
+test("Switch AI offers Antigravity right below ChatGPT", () => {
+  const { open, asked } = settingsPages({
+    provider: "chatgpt",
+    credentials: {},
+  });
+  const rows = open("switch");
+  assert.equal(rows[0].title, "ChatGPT");
+  assert.equal(rows[1].title, "Antigravity");
+  assert.equal(rows[1].detail, "Uses your Google Antigravity account");
+  rows[1].onclick();
+  assert.deepEqual(asked.at(-1), ["openSetup", "antigravity"]);
+});
+
+test("More models displays server-provided Antigravity model names", async () => {
+  const { models } = settingsPages({ provider: "antigravity" }, [
+    { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+    { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+  ]);
+  const [find, list] = models();
+  await Promise.resolve();
+  find.value = "hydrogen";
+  find.oninput();
+  assert.equal(list.content.rows.length, 1);
+  assert.equal(list.content.rows[0].title, "Gemini 4 Hydrogen");
+  assert.equal(list.content.rows[0].detail, "gemini-4-hydrogen");
+  assert.equal(list.content.rows[0].value, "gemini-4-hydrogen");
 });

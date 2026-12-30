@@ -184,7 +184,7 @@ test("static localization updates text and ARIA, but not option values or script
 });
 
 // Words that stay the same in every language.
-const names = /^(?:Opensky|Dock|ChatGPT|[^\p{L}]*)$/u;
+const names = /^(?:Opensky|Dock|ChatGPT|Antigravity|[^\p{L}]*)$/u;
 test("everything the app says is translated, and nothing else is kept", () => {
   const { translated, written } = require("./fixtures/ui-strings");
   const { tables } = require("../app/i18n");
@@ -245,8 +245,13 @@ test("an error somebody can read as written is translated", () => {
     walk(tree(name), (node) => {
       if (!["CallExpression", "NewExpression"].includes(node.type)) return;
       if (node.callee.name !== "Error") return;
-      // ChatGPT’s sign-in has a page of its own. Elsewhere it can’t happen.
-      const connection = name === "codex.js" ? "chatgpt" : undefined;
+      // ChatGPT’s and Antigravity’s sign-in have pages of their own. Elsewhere they can’t happen.
+      const connection =
+        name === "codex.js"
+          ? "chatgpt"
+          : name === "antigravity.js"
+            ? "antigravity"
+            : undefined;
       // Setup and Settings show what these say, whatever went wrong.
       const direct = ["gateway-url.js", "providers.js"].includes(name);
       for (const message of text(node.arguments[0])) {
@@ -274,7 +279,7 @@ test("translations keep the same gaps to fill in", () => {
 });
 test("data that is shown later is translated too", () => {
   const { tables } = require("../app/i18n");
-  const { services, chatModels } = require("../app/ai");
+  const { services, chatModels, antigravityModels } = require("../app/ai");
   const { trouble } = require("../app/trouble");
   const { examples } = require("../app/examples");
   const { permissions } = require("../app/permissions");
@@ -285,9 +290,11 @@ test("data that is shown later is translated too", () => {
     gnome.detail,
     gnome.screenDetail,
     other.detail,
-    ...[...services.flatMap((s) => s.models), ...chatModels].map(
-      (m) => m.detail,
-    ),
+    ...[
+      ...services.flatMap((s) => s.models),
+      ...chatModels,
+      ...antigravityModels,
+    ].map((m) => m.detail),
     ...examples.flatMap(([title, text]) => [title, text]),
   ];
   const messages = [];
@@ -306,12 +313,28 @@ test("data that is shown later is translated too", () => {
     "Unsupported app",
     "Missing screen image.",
   ])
-    for (const connection of ["chatgpt", "openai", "custom", "ollama"])
+    for (const connection of [
+      "chatgpt",
+      "antigravity",
+      "openai",
+      "custom",
+      "ollama",
+    ])
       trouble((messages.push(message), message), {
         connection,
         platform: "darwin",
         tr,
       });
+  for (const message of [
+    "Sign in with Antigravity in Opensky Settings.",
+    "Antigravity refused the request. It may not be available in your location or on your account.",
+    "usage limit",
+  ])
+    trouble((messages.push(message), message), {
+      connection: "antigravity",
+      platform: "darwin",
+      tr,
+    });
   for (const message of ["local server", "still downloading"])
     trouble((messages.push(message), message), {
       connection: "here",

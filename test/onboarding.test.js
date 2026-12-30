@@ -10,6 +10,7 @@ const {
   credentials,
   routerModels,
   codexModels,
+  antigravityModels,
 } = require("../app/providers");
 const {
   permissions,
@@ -186,6 +187,55 @@ test("catalogs prefer voice, require vision, and exclude batch-only or tool-less
     list.map((m) => m.id),
     ["b", "a"],
   );
+  const agyFromConfig = antigravityModels({
+    configOptions: [
+      {
+        id: "model",
+        currentValue: "gemini-helium",
+        options: [
+          { value: "zeta-model", name: "Zeta" },
+          { value: "gemini-helium", name: "Gemini Helium" },
+          { value: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+          { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+          { value: "bad id", name: "Bad" },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(agyFromConfig, [
+    { id: "gemini-4-neon", name: "Gemini 4 Neon", preferred: false },
+    { id: "gemini-4-carbon", name: "Gemini 4 Carbon", preferred: false },
+    { id: "gemini-helium", name: "Gemini Helium", preferred: true },
+    { id: "zeta-model", name: "Zeta", preferred: false },
+  ]);
+  const agyFromFallback = antigravityModels({
+    models: {
+      currentModelId: "gemini-4-neon-high",
+      availableModels: [
+        { modelId: "gemini-4-neon", name: "Gemini 4 Neon" },
+        { modelId: "gemini-4-neon-low", name: "Gemini 4 Neon (Low)" },
+        { modelId: "gemini-4-neon-high", name: "Gemini 4 Neon (High)" },
+        { modelId: "gemini-4-carbon-medium", name: "Gemini 4 Carbon (Medium)" },
+      ],
+    },
+  });
+  assert.deepEqual(agyFromFallback, [
+    { id: "gemini-4-neon", name: "Gemini 4 Neon", preferred: true },
+    {
+      id: "gemini-4-carbon-medium",
+      name: "Gemini 4 Carbon (Medium)",
+      preferred: false,
+    },
+  ]);
+  const agySaved = saveConfig(
+    {},
+    { provider: "antigravity", model: "gemini-4-neon", preferences: "" },
+    storage,
+    {},
+  );
+  assert.equal(agySaved.provider, "antigravity");
+  assert.equal(modelSettings(agySaved).antigravity, "gemini-4-neon");
+  assert.equal(readKey("antigravity", agySaved, storage, {}), null);
 });
 test("permission checks represent the active OS and missing Omarchy tools", () => {
   const mac = permissions("darwin", {

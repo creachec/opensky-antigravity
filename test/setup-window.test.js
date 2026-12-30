@@ -527,7 +527,8 @@ function backFrom(platform, onboarded, first, { fail } = {}) {
   const page = renderSetup(
     { platform, onboarded, permissions: {}, languages: [], shortcutKeys: [] },
     async (name) => {
-      if (fail && name === "connector") throw Error("Sign-in was cancelled.");
+      if (fail && (name === "connector" || name === "antigravityAccount"))
+        throw Error("Sign-in was cancelled.");
       return new Promise(() => {});
     },
   );
@@ -570,7 +571,7 @@ function backFrom(platform, onboarded, first, { fail } = {}) {
 
 test("Back from an AI opened in Settings shows the others, never first-run setup", async () => {
   for (const platform of ["win32", "darwin", "linux"]) {
-    for (const way of ["chatgpt", "local", "key", "server"]) {
+    for (const way of ["chatgpt", "antigravity", "local", "key", "server"]) {
       const setup = backFrom(platform, true, way);
       assert.equal(setup.back(), "ai", `${platform}, ${way}`);
       assert.equal(setup.back(), null, `${platform}, the list after ${way}`);
@@ -580,21 +581,31 @@ test("Back from an AI opened in Settings shows the others, never first-run setup
       assert.equal(backFrom(platform, true, step).back(), null, step);
 
     // The way back that a failed sign-in offers.
-    const setup = backFrom(platform, true, "chatgpt", { fail: true });
-    await setup.settle();
-    assert.equal(setup.page.heading, "ChatGPT isn’t connected yet");
-    setup.go("ai");
-    assert.equal(setup.back(), null, platform);
+    for (const [way, title] of [
+      ["chatgpt", "ChatGPT isn’t connected yet"],
+      ["antigravity", "Connect Antigravity"],
+    ]) {
+      const setup = backFrom(platform, true, way, { fail: true });
+      await setup.settle();
+      assert.equal(setup.page.heading, title, `${platform}, ${way}`);
+      setup.go("ai");
+      assert.equal(setup.back(), null, `${platform}, ${way}`);
+    }
   }
 });
 
 test("Back after a failed sign-in shows the ways in instead of signing in again", async () => {
   for (const onboarded of [false, true]) {
-    const setup = backFrom("win32", onboarded, "chatgpt", { fail: true });
-    await setup.settle();
-    assert.equal(setup.page.heading, "ChatGPT isn’t connected yet");
-    assert.equal(setup.back(), "ai");
-    assert.equal(setup.page.heading, "Choose your AI");
+    for (const [way, title] of [
+      ["chatgpt", "ChatGPT isn’t connected yet"],
+      ["antigravity", "Connect Antigravity"],
+    ]) {
+      const setup = backFrom("win32", onboarded, way, { fail: true });
+      await setup.settle();
+      assert.equal(setup.page.heading, title);
+      assert.equal(setup.back(), "ai");
+      assert.equal(setup.page.heading, "Choose your AI");
+    }
   }
 });
 
@@ -1059,5 +1070,252 @@ test("with no free shortcut, setup names the menu bar on a Mac", () => {
       ),
       platform + ": " + live.textContent,
     );
+  }
+});
+
+test("viewing a ready Antigravity step leaves the current AI until Use Antigravity", async () => {
+  const accountCalls = [];
+  const connectCalls = [];
+  const prefs = { platform: "darwin", onboarded: true, provider: "here" };
+  let provider = prefs.provider;
+  const pending = Promise.withResolvers();
+  const page = renderSetup(prefs, async (name, arg) => {
+    if (name === "antigravityAccount") {
+      accountCalls.push(arg);
+      return {
+        ok: true,
+        models: [{ id: "gemini-4-neon", name: "Gemini 4 Neon" }],
+      };
+    }
+    if (name === "connect") {
+      connectCalls.push(arg);
+      const next = await pending.promise;
+      provider = next.provider;
+      return next;
+    }
+    return new Promise(() => {});
+  });
+  Object.assign(page, require("../app/ai"));
+  page.emit("go", "antigravity");
+  await new Promise(setImmediate);
+  assert.deepEqual(accountCalls, [false]);
+  assert.equal(connectCalls.length, 0);
+  assert.equal(provider, "here");
+  assert.equal(page.heading, "Connect Antigravity");
+  assert.equal(page.button.disabled, false);
+  assert.equal(page.button.textContent, "Use Antigravity");
+  const confirm = page.button.onclick();
+  assert.equal(connectCalls.length, 1);
+  assert.equal(connectCalls[0].connection, "antigravity");
+  assert.equal(connectCalls[0].model, "gemini-4-neon");
+  assert.equal(page.button.disabled, true);
+  assert.equal(provider, "here");
+  await page.button.onclick();
+  assert.equal(connectCalls.length, 1);
+  pending.resolve({ ...prefs, provider: "antigravity" });
+  await confirm;
+  assert.equal(provider, "antigravity");
+  assert.deepEqual(page.sent, [["step", "antigravity"], ["close"]]);
+});
+
+test("Antigravity opens browser sign-in when the CLI is ready and signed out", async () => {
+  const accountCalls = [];
+  const connectCalls = [];
+  const prefs = {
+    platform: "win32",
+    onboarded: false,
+    provider: "chatgpt",
+    permissions: {},
+    shortcutKeys: ["Ctrl", "Space"],
+  };
+  const page = renderSetup(prefs, async (name, arg) => {
+    if (name === "antigravityAccount") {
+      accountCalls.push(arg);
+      if (arg === false)
+        return {
+          ok: false,
+          signedIn: false,
+          error: "Sign in with Antigravity in Opensky Settings.",
+        };
+      return {
+        ok: true,
+        models: [{ id: "gemini-4-neon", name: "Gemini 4 Neon" }],
+      };
+    }
+    if (name === "connect") {
+      connectCalls.push(arg);
+      return { ...prefs, provider: "antigravity", model: arg.model };
+    }
+    return new Promise(() => {});
+  });
+  Object.assign(page, require("../app/ai"));
+  page.emit("go", "antigravity");
+  await new Promise(setImmediate);
+  await new Promise(setImmediate);
+  assert.deepEqual(accountCalls, [false, true]);
+  assert.equal(connectCalls.length, 0);
+  assert.equal(page.button.disabled, false);
+  assert.equal(page.button.textContent, "Use Antigravity");
+  await page.button.onclick();
+  assert.equal(connectCalls.length, 1);
+  assert.equal(connectCalls[0].connection, "antigravity");
+  assert.equal(connectCalls[0].model, "gemini-4-neon");
+  assert.deepEqual(page.sent, [
+    ["step", "antigravity"],
+    ["step", "shortcut"],
+  ]);
+});
+
+test("leaving Antigravity before readiness cannot change the current AI", async () => {
+  const pending = Promise.withResolvers();
+  const calls = [];
+  const page = renderSetup(
+    { platform: "darwin", onboarded: true, provider: "here", configured: true },
+    async (name) => {
+      if (name === "antigravityAccount") return pending.promise;
+      if (name === "connect") calls.push(name);
+      return new Promise(() => {});
+    },
+  );
+  Object.assign(page, require("../app/ai"));
+  page.emit("go", "antigravity");
+  await new Promise(setImmediate);
+  page.emit("go", "ai");
+  pending.resolve({ ok: true, models: [{ id: "gemini-4-neon" }] });
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(page.sent, [
+    ["step", "antigravity"],
+    ["step", "ai"],
+  ]);
+});
+
+test("missing or outdated Antigravity CLI shows trouble and lets you try again", async () => {
+  for (const [reply, expectedError, expectedHint] of [
+    [
+      {
+        ok: false,
+        missing: true,
+        error: "Install the Antigravity CLI first, then try again.",
+      },
+      "Install the Antigravity CLI first, then try again.",
+      "antigravity.google",
+    ],
+    [
+      {
+        ok: false,
+        outdated: true,
+        error: "This needs a newer Antigravity CLI. Update agy and try again.",
+      },
+      "This needs a newer Antigravity CLI. Update agy and try again.",
+      "agy",
+    ],
+  ]) {
+    let attempts = 0;
+    const details = [];
+    const hints = [];
+    const page = renderSetup(
+      { platform: "win32", onboarded: true, provider: "here" },
+      async (name, login) => {
+        if (name !== "antigravityAccount") return new Promise(() => {});
+        assert.equal(login, false);
+        attempts++;
+        if (attempts === 1) return reply;
+        return { ok: true, models: [{ id: "gemini-4-neon" }] };
+      },
+    );
+    const element = page.h;
+    Object.assign(page, require("../app/ai"), {
+      words(title, detail) {
+        if (detail) details.push(detail);
+      },
+      h(tag, props, ...children) {
+        if (tag === "span.r" && children[0]) hints.push(children[0]);
+        return element(tag, props, ...children);
+      },
+    });
+    page.emit("go", "antigravity");
+    await new Promise(setImmediate);
+    assert.equal(attempts, 1);
+    assert.equal(page.heading, "Connect Antigravity");
+    assert.equal(page.link.textContent, "Choose another way");
+    assert.equal(page.button.textContent, "Try again");
+    assert(details.includes(expectedError));
+    assert(hints.includes(expectedHint));
+    page.button.onclick();
+    await new Promise(setImmediate);
+    assert.equal(attempts, 2);
+    assert.equal(page.button.textContent, "Use Antigravity");
+    assert.equal(page.button.disabled, false);
+  }
+});
+
+test("a rejected Antigravity choice stays in setup and does not advance", async () => {
+  const page = renderSetup(
+    { platform: "darwin", onboarded: true, provider: "here" },
+    async (name) => {
+      if (name === "antigravityAccount")
+        return { ok: true, models: [{ id: "gemini-4-neon" }] };
+      if (name === "connect") throw Error("Antigravity request failed.");
+      return new Promise(() => {});
+    },
+  );
+  Object.assign(page, require("../app/ai"));
+  page.emit("go", "antigravity");
+  await new Promise(setImmediate);
+  await page.button.onclick();
+  assert.equal(page.heading, "Connect Antigravity");
+  assert.equal(page.link.textContent, "Choose another way");
+  assert.equal(page.button.textContent, "Try again");
+  assert.deepEqual(page.sent, [
+    ["step", "antigravity"],
+    ["step", "antigravity"],
+  ]);
+});
+
+test("signing in to Antigravity again keeps the model somebody chose", async () => {
+  const offered = [
+    { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+    { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+    { id: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+  ];
+  for (const [had, connects, label] of [
+    ["gemini-4-carbon", "gemini-4-carbon", "Gemini 4 Carbon"],
+    // Not on the short list, but still on their plan.
+    ["gemini-4-hydrogen", "gemini-4-hydrogen", "Gemini 4 Hydrogen"],
+    // Their plan no longer has it, or they never chose one.
+    ["gemini-old", "gemini-4-neon", "Gemini 4 Neon"],
+    ["", "gemini-4-neon", "Gemini 4 Neon"],
+  ]) {
+    let choice;
+    const page = renderSetup(
+      {
+        platform: "linux",
+        onboarded: true,
+        provider: "antigravity",
+        models: { antigravity: had },
+      },
+      async (name, value) => {
+        if (name === "antigravityAccount") return { ok: true, models: offered };
+        if (name === "connect") choice = value;
+        return new Promise(() => {});
+      },
+    );
+    const said = [];
+    Object.assign(page, require("../app/ai"), {
+      tr: (text, values) => {
+        if (/in Settings\.$/.test(text)) said.push([text, values.model]);
+        return text;
+      },
+    });
+    page.emit("go", "antigravity");
+    await new Promise(setImmediate);
+    page.button.onclick();
+    assert.equal(choice.connection, "antigravity");
+    assert.equal(choice.model, connects);
+    const text = had === connects ? "Opensky keeps" : "Opensky picked";
+    assert.deepEqual(said, [
+      [text + " {model}. You can change it in Settings.", label],
+    ]);
   }
 });

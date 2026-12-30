@@ -19,6 +19,28 @@ function session(initial = {}, env = {}, file) {
   const installs = [];
   const clients = [];
   const codex = { works: true, outdated: false };
+  const antigravity = {
+    missing: false,
+    outdated: false,
+    version: "1.2.0",
+    signedIn: true,
+    authenticateSignedIn: true,
+    authenticateError: null,
+    openError: null,
+    models: [
+      { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro", preferred: true },
+      { id: "gemini-3-flash", name: "Gemini 3 Flash", preferred: false },
+    ],
+    opens: [],
+    probes: [],
+    authenticates: [],
+    servers: [],
+    probeCalls: 0,
+    authenticateCalls: 0,
+    deferOpen: false,
+    deferProbe: false,
+    deferAuthenticate: false,
+  };
   const ipcMain = new EventEmitter();
   ipcMain.handle = (name, fn) => (handlers[name] = fn);
   const mocks = {
@@ -62,6 +84,70 @@ function session(initial = {}, env = {}, file) {
       },
       inspect: async () => codex,
     },
+    "./antigravity": {
+      command() {
+        if (antigravity.missing)
+          throw Error("Install the Antigravity CLI first, then try again.");
+        return ["agy", []];
+      },
+      Server: class {
+        constructor(options) {
+          this.options = options;
+          this.closed = false;
+          this.closeReasons = [];
+          antigravity.servers.push(this);
+        }
+        async open() {
+          if (antigravity.deferOpen) {
+            const pending = Promise.withResolvers();
+            pending.server = this;
+            antigravity.opens.push(pending);
+            await pending.promise;
+          }
+          if (antigravity.openError) throw antigravity.openError;
+          this.outdated = antigravity.outdated;
+          this.version = antigravity.version;
+          this.authMethods = [{ id: "google" }];
+        }
+        async probe(signingIn) {
+          antigravity.probeCalls++;
+          if (antigravity.deferProbe) {
+            const pending = Promise.withResolvers();
+            pending.signingIn = signingIn;
+            pending.server = this;
+            antigravity.probes.push(pending);
+            return pending.promise;
+          }
+          return {
+            signedIn: antigravity.signedIn,
+            models: antigravity.signedIn ? antigravity.models : [],
+          };
+        }
+        async authenticate() {
+          antigravity.authenticateCalls++;
+          if (antigravity.deferAuthenticate) {
+            const pending = Promise.withResolvers();
+            pending.server = this;
+            antigravity.authenticates.push(pending);
+            await pending.promise;
+          }
+          if (antigravity.authenticateError)
+            throw antigravity.authenticateError;
+          antigravity.signedIn = antigravity.authenticateSignedIn;
+          return true;
+        }
+        close(reason) {
+          this.closed = true;
+          this.closeReasons.push(reason);
+        }
+      },
+      Antigravity: class {
+        constructor(_, callbacks) {
+          clients.push(callbacks);
+        }
+        close() {}
+      },
+    },
     "./connector": {
       async installConnector({ progress }) {
         installs.push(1);
@@ -69,7 +155,11 @@ function session(initial = {}, env = {}, file) {
         if (codex.download) throw codex.download;
       },
     },
-    "./updates": { Updates: class {} },
+    "./updates": {
+      Updates: class {
+        close() {}
+      },
+    },
     "./controls/platform": { platformAccess: () => ({ close() {} }) },
     "./connections": {
       ...require("../app/connections"),
@@ -96,17 +186,30 @@ function session(initial = {}, env = {}, file) {
     readFileSync(filename, "utf8") +
       `\nconfigPath = file;
       config = { provider: "chatgpt", ...initial };
-      setup = { owns: () => true, send() {}, ended() {}, stopTrial() {} };
+      setup = {
+        owns: () => true,
+        send() {},
+        ended() {},
+        stopTrial() {},
+        close() {},
+        closed: setupClosed,
+      };
       settings = () => ({
         provider: provider(),
         model: config.models?.[provider()],
         ...chatHearing(),
       });
-      return { settings: () => settings(), setup, remember };`,
+      return {
+        settings: () => settings(),
+        setup,
+        remember,
+        openClient: () => connect(),
+        cleanup,
+      };`,
     ["require", "process", "initial", "file"],
     { filename },
   );
-  const { settings, setup, remember } = boot(
+  const { settings, setup, remember, openClient, cleanup } = boot(
     (name) => mocks[name] ?? load(name),
     { platform: "win32", env: { ...env }, argv: [] },
     initial,
@@ -127,11 +230,14 @@ function session(initial = {}, env = {}, file) {
     connect,
     catalogs,
     codex,
+    antigravity,
     installs,
     clients,
     settings,
     setup,
     remember,
+    openClient,
+    cleanup,
     warm,
   };
 }
@@ -520,5 +626,361 @@ test("forgetting a key or selecting a local model cancels an earlier check", asy
     assert.equal(writes.length, 1);
     if (forget) assert.equal(writes[0].secret, undefined);
     else assert.equal(writes[0].provider, "here");
+  }
+});
+
+test("antigravityAccount reports missing, outdated, signed-out, login, empty and active states", async () => {
+  const { invoke, antigravity, cleanup } = session({
+    provider: "antigravity",
+    models: { antigravity: "gemini-3.1-pro" },
+  });
+
+  antigravity.missing = true;
+  assert.deepEqual(await invoke("antigravityAccount", false), {
+    ok: false,
+    missing: true,
+    error: "Install the Antigravity CLI first, then try again.",
+  });
+  assert.equal(antigravity.servers.length, 0);
+  antigravity.missing = false;
+
+  antigravity.outdated = true;
+  assert.deepEqual(await invoke("antigravityAccount", false), {
+    ok: false,
+    outdated: true,
+    error: "This needs a newer Antigravity CLI. Update agy and try again.",
+  });
+  assert.deepEqual(antigravity.servers.at(-1).options, { isolate: true });
+  assert.equal(antigravity.servers.at(-1).closed, true);
+  antigravity.outdated = false;
+
+  antigravity.signedIn = false;
+  assert.deepEqual(await invoke("antigravityAccount", false), {
+    ok: false,
+    signedIn: false,
+    error: "Sign in with Antigravity in Opensky Settings.",
+  });
+  assert.equal(antigravity.authenticateCalls, 0);
+  assert.equal(antigravity.servers.at(-1).closed, true);
+
+  antigravity.authenticateSignedIn = false;
+  assert.deepEqual(await invoke("antigravityAccount", true), {
+    ok: false,
+    signedIn: false,
+    error: "Antigravity did not finish signing in. Try again.",
+  });
+  assert.equal(antigravity.authenticateCalls, 1);
+  assert.equal(antigravity.servers.at(-1).closed, true);
+
+  antigravity.authenticateSignedIn = true;
+  assert.deepEqual(await invoke("antigravityAccount", true), {
+    ok: true,
+    models: antigravity.models,
+    version: "1.2.0",
+  });
+  assert.equal(antigravity.authenticateCalls, 2);
+  assert.equal(antigravity.servers.at(-1).closed, true);
+
+  const savedModels = antigravity.models;
+  antigravity.models = [];
+  assert.deepEqual(await invoke("antigravityAccount", false), {
+    ok: false,
+    error: "Select an available Antigravity model in Settings.",
+  });
+  antigravity.models = savedModels;
+
+  antigravity.openError = Error("ACP crashed");
+  assert.deepEqual(await invoke("antigravityAccount", false), {
+    ok: false,
+    error: "ACP crashed",
+  });
+  assert.equal(antigravity.servers.at(-1).closed, true);
+  antigravity.openError = null;
+
+  // Starting a second check cancels the previous server, and cleanup closes any in-flight one.
+  antigravity.deferProbe = true;
+  const first = invoke("antigravityAccount", false);
+  await Promise.resolve();
+  const firstServer = antigravity.servers.at(-1);
+  const second = invoke("antigravityAccount", false);
+  assert.equal(firstServer.closed, true);
+  assert.equal(firstServer.closeReasons[0], "Sign-in cancelled.");
+  await Promise.resolve();
+  const secondServer = antigravity.servers.at(-1);
+  cleanup();
+  assert.equal(secondServer.closed, true);
+  assert.equal(secondServer.closeReasons[0], "Sign-in cancelled.");
+  antigravity.probes.shift().reject(Error("Sign-in cancelled."));
+  antigravity.probes.shift().reject(Error("Closed."));
+  assert.deepEqual(await first, { ok: false, error: "Sign-in cancelled." });
+  assert.deepEqual(await second, { ok: false, error: "Sign-in cancelled." });
+  for (const server of antigravity.servers) {
+    assert.deepEqual(server.options, { isolate: true });
+  }
+});
+
+test("models handler lists Antigravity models or throws the account error", async () => {
+  const { invoke, antigravity } = session({
+    provider: "antigravity",
+    models: { antigravity: "gemini-3.1-pro" },
+  });
+  assert.deepEqual(await invoke("models"), [
+    { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro" },
+    { id: "gemini-3-flash", name: "Gemini 3 Flash" },
+  ]);
+
+  antigravity.missing = true;
+  await assert.rejects(
+    invoke("models"),
+    /Install the Antigravity CLI first, then try again\./,
+  );
+  antigravity.missing = false;
+
+  antigravity.outdated = true;
+  await assert.rejects(
+    invoke("models"),
+    /This needs a newer Antigravity CLI\. Update agy and try again\./,
+  );
+  antigravity.outdated = false;
+
+  antigravity.signedIn = false;
+  await assert.rejects(
+    invoke("models"),
+    /Sign in with Antigravity in Opensky Settings\./,
+  );
+});
+
+test("an Antigravity model change requires an available model and keeps the previous one on failure", async () => {
+  const { invoke, writes, antigravity } = session({
+    provider: "antigravity",
+    models: { antigravity: "gemini-3.1-pro" },
+  });
+  const choose = (model) =>
+    invoke("connect", { connection: "antigravity", model });
+
+  await assert.rejects(
+    choose("not-in-account"),
+    /Select an available Antigravity model in Settings\./,
+  );
+  assert.equal(writes.length, 0);
+
+  antigravity.missing = true;
+  await assert.rejects(
+    choose("gemini-3-flash"),
+    /Install the Antigravity CLI first, then try again\./,
+  );
+  assert.equal(writes.length, 0);
+  antigravity.missing = false;
+
+  antigravity.outdated = true;
+  await assert.rejects(
+    choose("gemini-3-flash"),
+    /This needs a newer Antigravity CLI\. Update agy and try again\./,
+  );
+  assert.equal(writes.length, 0);
+  antigravity.outdated = false;
+
+  antigravity.signedIn = false;
+  await assert.rejects(
+    choose("gemini-3-flash"),
+    /Sign in with Antigravity in Opensky Settings\./,
+  );
+  assert.equal(writes.length, 0);
+  antigravity.signedIn = true;
+
+  assert.equal((await choose("gemini-3-flash")).model, "gemini-3-flash");
+  assert.deepEqual(
+    writes.map((w) => w.models.antigravity),
+    ["gemini-3-flash"],
+  );
+
+  antigravity.deferProbe = true;
+  const late = choose("gemini-3.1-pro");
+  await Promise.resolve();
+  await invoke("connect", { connection: "here", model: "qwen3-vl-2b" });
+  antigravity.probes.shift().resolve({
+    signedIn: true,
+    models: antigravity.models,
+  });
+  assert.equal(await late, null);
+  assert.deepEqual(
+    writes.map((w) => w.provider),
+    ["antigravity", "here"],
+  );
+});
+
+test("Antigravity model selection does not overwrite ChatGPT hearing state", async () => {
+  const data = [
+    { model: "sees", inputModalities: ["image"] },
+    { model: "hears", inputModalities: ["image", "audio"] },
+  ];
+  const { invoke, settings, clients, warm, openClient, antigravity } = session({
+    models: { chatgpt: "sees" },
+  });
+  warm();
+  clients[0].selected("sees", codexModels(data));
+  assert.deepEqual(settings().hearers, ["hears"]);
+  await invoke("connect", {
+    connection: "antigravity",
+    model: "gemini-3.1-pro",
+  });
+  openClient();
+  clients[1].selected("gemini-3.1-pro", antigravity.models);
+  assert.equal(settings().provider, "antigravity");
+  assert.equal(settings().deaf, false);
+  assert.deepEqual(settings().hearers, ["hears"]);
+});
+
+test("switching to Antigravity from another provider validates first and preserves previous provider on failure", async () => {
+  for (const initial of [
+    {
+      provider: "openai",
+      models: { openai: "gpt-4o" },
+      secret: Buffer.from("synthetic").toString("base64"),
+    },
+    {
+      provider: "chatgpt",
+      models: { chatgpt: "gpt-5" },
+    },
+  ]) {
+    const { invoke, writes, settings, antigravity } = session(initial);
+    const switchTo = (model) =>
+      invoke("connect", { connection: "antigravity", model });
+
+    antigravity.missing = true;
+    await assert.rejects(
+      switchTo("gemini-3.1-pro"),
+      /Install the Antigravity CLI first, then try again\./,
+    );
+    assert.equal(writes.length, 0);
+    assert.equal(settings().provider, initial.provider);
+    antigravity.missing = false;
+
+    antigravity.outdated = true;
+    await assert.rejects(
+      switchTo("gemini-3.1-pro"),
+      /This needs a newer Antigravity CLI\. Update agy and try again\./,
+    );
+    assert.equal(writes.length, 0);
+    assert.equal(settings().provider, initial.provider);
+    antigravity.outdated = false;
+
+    antigravity.signedIn = false;
+    await assert.rejects(
+      switchTo("gemini-3.1-pro"),
+      /Sign in with Antigravity in Opensky Settings\./,
+    );
+    assert.equal(writes.length, 0);
+    assert.equal(settings().provider, initial.provider);
+    antigravity.signedIn = true;
+
+    await assert.rejects(
+      switchTo("not-in-account"),
+      /Select an available Antigravity model in Settings\./,
+    );
+    assert.equal(writes.length, 0);
+    assert.equal(settings().provider, initial.provider);
+
+    const saved = await switchTo("gemini-3.1-pro");
+    assert.equal(saved.provider, "antigravity");
+    assert.equal(saved.model, "gemini-3.1-pro");
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].provider, "antigravity");
+    assert.equal(writes[0].models.antigravity, "gemini-3.1-pro");
+    for (const server of antigravity.servers) {
+      assert.deepEqual(server.options, { isolate: true });
+    }
+  }
+});
+
+test("leaving the Antigravity setup step or closing Setup cancels pending sign-in immediately", async () => {
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+  // 1. Leaving step via remember("ai") during probe(true) cancels and prevents authenticate().
+  {
+    const { invoke, remember, antigravity } = session();
+    antigravity.deferProbe = true;
+    remember("antigravity");
+    const pending = invoke("antigravityAccount", true);
+    await tick();
+    const server = antigravity.servers.at(-1);
+    assert.deepEqual(server.options, { isolate: true });
+    // Staying on the antigravity step keeps the login server alive.
+    remember("antigravity");
+    assert.equal(server.closed, false);
+
+    remember("ai");
+    assert.equal(server.closed, true);
+    assert.equal(server.closeReasons[0], "Sign-in cancelled.");
+
+    // Even if probe resolves afterwards, authenticate() must not be called.
+    antigravity.probes.shift().resolve({ signedIn: false, models: [] });
+    assert.deepEqual(await pending, { ok: false, error: "Sign-in cancelled." });
+    assert.equal(antigravity.authenticateCalls, 0);
+  }
+
+  // 2. Closing Setup via setup.closed() during authenticate() cancels and skips post-login probe().
+  {
+    const { invoke, setup, antigravity } = session();
+    antigravity.signedIn = false;
+    antigravity.deferAuthenticate = true;
+    const pending = invoke("antigravityAccount", true);
+    await tick();
+    const server = antigravity.servers.at(-1);
+    assert.equal(antigravity.probeCalls, 1);
+    assert.equal(antigravity.authenticateCalls, 1);
+    assert.equal(server.closed, false);
+
+    setup.closed();
+    assert.equal(server.closed, true);
+    assert.equal(server.closeReasons[0], "Sign-in cancelled.");
+
+    // Even if authenticate resolves afterwards, post-login probe() must not run.
+    antigravity.authenticates.shift().resolve(true);
+    assert.deepEqual(await pending, { ok: false, error: "Sign-in cancelled." });
+    assert.equal(antigravity.probeCalls, 1);
+  }
+
+  // 3. Closing Setup via setup.closed() during open() cancels before probe().
+  {
+    const { invoke, setup, antigravity } = session();
+    antigravity.deferOpen = true;
+    antigravity.deferProbe = true;
+    const pending = invoke("antigravityAccount", true);
+    const server = antigravity.servers.at(-1);
+    assert.equal(server.closed, false);
+
+    setup.closed();
+    assert.equal(server.closed, true);
+    assert.equal(server.closeReasons[0], "Sign-in cancelled.");
+
+    antigravity.opens.shift().resolve();
+    assert.deepEqual(await pending, { ok: false, error: "Sign-in cancelled." });
+    assert.equal(antigravity.probeCalls, 0);
+  }
+
+  // 4. Leaving step during post-authenticate probe(false) discards stale models.
+  {
+    const { invoke, remember, antigravity } = session();
+    antigravity.signedIn = false;
+    antigravity.deferProbe = true;
+    const pending = invoke("antigravityAccount", true);
+    await tick();
+    antigravity.probes.shift().resolve({ signedIn: false, models: [] });
+    await tick();
+    const server = antigravity.servers.at(-1);
+    assert.equal(antigravity.authenticateCalls, 1);
+    assert.equal(antigravity.probes.length, 1);
+    assert.equal(antigravity.probes[0].signingIn, false);
+
+    remember("ai");
+    assert.equal(server.closed, true);
+    assert.equal(server.closeReasons[0], "Sign-in cancelled.");
+
+    antigravity.probes.shift().resolve({
+      signedIn: true,
+      models: antigravity.models,
+    });
+    assert.deepEqual(await pending, { ok: false, error: "Sign-in cancelled." });
   }
 });

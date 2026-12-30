@@ -18,6 +18,7 @@ const steps = [
   "voice",
   "ai",
   "chatgpt",
+  "antigravity",
   "local",
   "key",
   "server",

@@ -158,6 +158,23 @@ const chatModels = [
     detail: "The most capable. Uses the most of your plan.",
   },
 ];
+const antigravityModels = [
+  {
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon",
+    detail: "Flagship reasoning model from your Antigravity plan.",
+  },
+  {
+    id: "gemini-4-carbon",
+    name: "Gemini 4 Carbon",
+    detail: "Strong frontier model for complex desktop tasks.",
+  },
+  {
+    id: "gemini-helium",
+    name: "Gemini Helium",
+    detail: "Fast and available on every Antigravity plan.",
+  },
+];
 
 // Happens on this computer. A key that two services share needs an answer.
 function recognize(value) {
@@ -172,6 +189,7 @@ const serviceFor = (connection) =>
   services.find((s) => s.models.some((m) => m.connection === connection));
 const own = {
   chatgpt: "ChatGPT",
+  antigravity: "Antigravity",
   custom: "Your server",
   ollama: "Ollama",
   studio: "MonstarX Studio",
@@ -183,6 +201,7 @@ const serviceName = (connection) =>
 const known = [
   ...services.flatMap((s) => s.models),
   ...chatModels,
+  ...antigravityModels,
   { id: "qwen3-vl-2b", name: "Qwen3-VL 2B" },
 ];
 const modelName = (id) => known.find((m) => m.id === id)?.name || id || "";
@@ -200,6 +219,7 @@ if (typeof module !== "undefined")
     services,
     browsable,
     chatModels,
+    antigravityModels,
     recognize,
     serviceFor,
     serviceName,
