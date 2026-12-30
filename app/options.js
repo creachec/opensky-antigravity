@@ -1,5 +1,9 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
+const {
+  validAntigravityAccount,
+  validAntigravityEffort,
+} = require("./providers");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
@@ -22,6 +26,10 @@ const options = {
   show: (value) => ["bar", "dock", "both"].includes(value),
   setupStep: (value) =>
     typeof value === "string" && /^[a-z]{1,20}$/.test(value),
+  antigravityEffort: (value) => validAntigravityEffort(value),
+  antigravityAccount: (value) => validAntigravityAccount(value),
+  adobeScriptsMode: (value) => ["ask", "undoable"].includes(value),
+  lolCoach: flag,
 };
 function setOption(config, name, value) {
   if (!Object.hasOwn(options, name) || !options[name](value))

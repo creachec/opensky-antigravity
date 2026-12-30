@@ -9,6 +9,7 @@ const {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } = require("node:fs");
@@ -32,7 +33,15 @@ const { serviceError } = require("./chat-stream");
 const { ready, transcribe } = require("./local-services");
 const { quickInstructions: instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
-const { antigravityModels, takeProviderEnvironment } = require("./providers");
+const {
+  antigravityModels,
+  antigravityThoughtLevels,
+  defaultAntigravityEffort,
+  takeProviderEnvironment,
+  validAntigravityAccount,
+  validAntigravityEffort,
+  validModel,
+} = require("./providers");
 const { proxyVariables } = require("./proxy");
 
 const { version: appVersion } = require("../package.json");
@@ -45,6 +54,24 @@ const supportedMcpVersions = new Set([
   "2024-11-05",
 ]);
 const maxSeenCallIds = 1024;
+const defaultAccount = "antigravity-cli";
+const accountKey = (dir) => (dir ? dir : defaultAccount);
+const knownAntigravityAccounts = [
+  { id: "antigravity-cli", label: "Antigravity CLI (Default)" },
+  { id: "antigravity-acp", label: "Antigravity ACP (OpenBot)" },
+  { id: "antigravity", label: "Antigravity App" },
+  { id: "antigravity-ide", label: "Antigravity IDE" },
+];
+const knownAntigravityLabels = new Map(
+  knownAntigravityAccounts.map((a) => [a.id, a.label]),
+);
+const customAccountPattern = /^opensky-ag-[a-zA-Z0-9_-]+$/;
+const effortFallbackChains = {
+  xhigh: ["xhigh", "high", "medium", "low"],
+  high: ["high", "medium", "low"],
+  medium: ["medium", "low", "high"],
+  low: ["low", "medium", "high"],
+};
 const signInNeeded = "Sign in with Antigravity in Opensky Settings.";
 const needsNewer =
   "This needs a newer Antigravity CLI. Update agy and try again.";
@@ -121,12 +148,120 @@ function errorText(error) {
   return parts.join(" ");
 }
 
-function failure(error, otherwise = "Antigravity request failed.") {
+function formatAccountSlug(id) {
+  let body = id.replace(/^opensky-ag-/, "");
+  body = body.replace(/-[0-9a-f]{4}$/i, (match, offset) =>
+    offset > 0 ? "" : match,
+  );
+  const words = body
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+  return words.length ? words.join(" ") : id;
+}
+
+function createAccountId(label = "") {
+  const raw = typeof label === "string" ? label : "";
+  const slug = raw
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32)
+    .replace(/-+$/g, "");
+  const suffix = randomBytes(2).toString("hex");
+  return `opensky-ag-${slug || "profile"}-${suffix}`;
+}
+
+function discoverAccounts({
+  home = homedir(),
+  existsSyncFn = existsSync,
+  readdirSyncFn = readdirSync,
+  saved = [],
+} = {}) {
+  const savedEntries = [];
+  const savedLabels = new Map();
+  if (Array.isArray(saved)) {
+    for (const entry of saved) {
+      if (!entry || typeof entry !== "object") continue;
+      const id = entry.id;
+      if (typeof id !== "string" || !id || !validAntigravityAccount(id))
+        continue;
+      const label =
+        typeof entry.label === "string" ? entry.label.trim().slice(0, 60) : "";
+      if (!savedLabels.has(id)) {
+        savedLabels.set(id, label);
+        savedEntries.push({ id, label });
+      }
+    }
+  }
+
+  const diskDirs = new Set();
+  const geminiDir = join(home, ".gemini");
+  try {
+    if (existsSyncFn(geminiDir)) {
+      const entries = readdirSyncFn(geminiDir, { withFileTypes: true });
+      if (Array.isArray(entries)) {
+        for (const entry of entries) {
+          let name = "";
+          if (typeof entry === "string") {
+            name = entry;
+          } else if (entry && typeof entry === "object") {
+            if (typeof entry.isDirectory === "function" && !entry.isDirectory())
+              continue;
+            if (typeof entry.name === "string") name = entry.name;
+          }
+          if (!name || !validAntigravityAccount(name)) continue;
+          if (
+            knownAntigravityLabels.has(name) ||
+            customAccountPattern.test(name) ||
+            savedLabels.has(name)
+          ) {
+            diskDirs.add(name);
+          }
+        }
+      }
+    }
+  } catch {
+    // Ignore missing or unreadable ~/.gemini directory.
+  }
+
+  const accounts = [];
+  const seen = new Set();
+  const add = (id, discovered) => {
+    if (seen.has(id) || !id || !validAntigravityAccount(id)) return;
+    seen.add(id);
+    const label =
+      savedLabels.get(id) ||
+      knownAntigravityLabels.get(id) ||
+      (customAccountPattern.test(id) ? formatAccountSlug(id) : id);
+    accounts.push({ id, label, discovered });
+  };
+
+  for (const known of knownAntigravityAccounts) {
+    if (diskDirs.has(known.id)) add(known.id, true);
+  }
+  const customDiscovered = [...diskDirs]
+    .filter((id) => !seen.has(id) && customAccountPattern.test(id))
+    .sort((a, b) => a.localeCompare(b));
+  for (const id of customDiscovered) add(id, true);
+  for (const entry of savedEntries) {
+    add(entry.id, diskDirs.has(entry.id));
+  }
+  return accounts;
+}
+
+function failure(
+  error,
+  otherwise = "Antigravity request failed.",
+  account = "",
+) {
   const code = error?.code;
   const text = errorText(error);
   let out;
   if (code === -32000 || authErrorPattern.test(text)) {
-    Server.signInLost = true;
+    Server.setSignInLost(account, true);
     out = Error(signInNeeded);
   } else if (
     /rate limit|quota|usage limit|resource_exhausted|\b429\b/i.test(text)
@@ -452,18 +587,43 @@ class DesktopMcpServer {
 }
 
 class Server {
-  static signInLost = false;
+  static signInLostByAccount = new Map();
+
+  static get signInLost() {
+    return Server.signInLostByAccount.get(defaultAccount) === true;
+  }
+
+  static set signInLost(value) {
+    if (value) Server.signInLostByAccount.set(defaultAccount, true);
+    else Server.signInLostByAccount.delete(defaultAccount);
+  }
+
+  static isSignInLost(account = "") {
+    return Server.signInLostByAccount.get(accountKey(account)) === true;
+  }
+
+  static setSignInLost(account = "", value = true) {
+    const key = accountKey(account);
+    if (value) Server.signInLostByAccount.set(key, true);
+    else Server.signInLostByAccount.delete(key);
+  }
 
   constructor({
     isolate = true,
     mcpConfig = null,
     systemPrompt = "",
+    appDataDir = "",
     spawnFn = spawn,
     commandFn = command,
     env = process.env,
     rmSyncFn = rmSync,
     existsSyncFn = existsSync,
   } = {}) {
+    const account = appDataDir == null ? "" : appDataDir;
+    if (!validAntigravityAccount(account)) {
+      throw Error("That setting couldn’t be changed.");
+    }
+    this.appDataDir = account;
     const [program, args] = commandFn({ env });
     this.tmpDir = mkdtempSync(join(tmpdir(), "opensky-agy-"));
     this.agentFile = null;
@@ -502,6 +662,7 @@ class Server {
         [
           ...args,
           "acp",
+          ...(this.appDataDir ? ["--app-data-dir", this.appDataDir] : []),
           ...(isolate ? ["--agent", "opensky"] : []),
           "--include-default-customizations=false",
           "--disable-telemetry",
@@ -623,7 +784,9 @@ class Server {
         } else if (msg.closed) {
           reject(Error(msg.message || "Antigravity disconnected."));
         } else if (msg.error) {
-          reject(failure(msg.error, "Antigravity request failed."));
+          reject(
+            failure(msg.error, "Antigravity request failed.", this.appDataDir),
+          );
         } else {
           resolve(msg.result);
         }
@@ -661,7 +824,9 @@ class Server {
   async probe() {
     if (!this.opened) await this.open();
     if (this.closed) throw Error("Antigravity disconnected.");
-    if (Server.signInLost) return { signedIn: false, models: [] };
+    const account = accountKey(this.appDataDir);
+    if (Server.isSignInLost(this.appDataDir))
+      return { signedIn: false, models: [], efforts: [], account };
     let res;
     try {
       res = await this.request("session/new", {
@@ -675,11 +840,12 @@ class Server {
           error?.message || "",
         )
       ) {
-        return { signedIn: false, models: [] };
+        return { signedIn: false, models: [], efforts: [], account };
       }
       throw error;
     }
     const models = antigravityModels(res);
+    const efforts = antigravityThoughtLevels(res);
     if (res?.sessionId) {
       try {
         await this.request("session/close", { sessionId: res.sessionId });
@@ -688,8 +854,9 @@ class Server {
       }
     }
     if (this.closed) throw Error("Antigravity disconnected.");
-    if (Server.signInLost) return { signedIn: false, models: [] };
-    return { signedIn: true, models };
+    if (Server.isSignInLost(this.appDataDir))
+      return { signedIn: false, models: [], efforts: [], account };
+    return { signedIn: true, models, efforts, account };
   }
 
   async authenticate(methodId) {
@@ -706,8 +873,19 @@ class Server {
         throw Error("Antigravity sign-in timed out. Try again.");
       throw error;
     }
-    Server.signInLost = false;
+    Server.setSignInLost(this.appDataDir, false);
     return true;
+  }
+
+  async logout() {
+    if (!this.opened) await this.open();
+    if (this.closed) throw Error("Antigravity disconnected.");
+    if (!this.capabilities?.auth?.logout) {
+      return { supported: false, loggedOut: false };
+    }
+    await this.request("auth/logout", {});
+    Server.setSignInLost(this.appDataDir, true);
+    return { supported: true, loggedOut: true };
   }
 
   removeAgentFile() {
@@ -789,7 +967,11 @@ class Server {
   }
 }
 
-async function inspect({ commandFn = command, ServerClass = Server } = {}) {
+async function inspect({
+  commandFn = command,
+  ServerClass = Server,
+  appDataDir = "",
+} = {}) {
   try {
     commandFn();
   } catch {
@@ -797,7 +979,11 @@ async function inspect({ commandFn = command, ServerClass = Server } = {}) {
   }
   let server;
   try {
-    server = new ServerClass({ isolate: true, commandFn });
+    server = new ServerClass({
+      isolate: true,
+      commandFn,
+      ...(appDataDir ? { appDataDir } : {}),
+    });
     await server.open();
     return {
       installed: true,
@@ -848,6 +1034,20 @@ class Antigravity {
   constructor(_, callbacks, Transport = Server) {
     Object.assign(this, callbacks);
     this.Transport = Transport;
+    this.effort = validAntigravityEffort(this.effort)
+      ? this.effort
+      : defaultAntigravityEffort;
+    this.account = this.account == null ? "" : this.account;
+    this.maxZooms ??= 6;
+    this.runtimeOverride = null;
+    this.availableModels = [];
+    this.configOptions = [];
+    this.configuredModel = null;
+    this.activeModel = null;
+    this.activeEffort = null;
+    this.pendingConfigSync = false;
+    this.configQueue = Promise.resolve();
+    this.deferredSyncPromise = null;
     this.generation = 0;
     this.rate = 16000;
     this.closed = false;
@@ -906,10 +1106,15 @@ class Antigravity {
       mcp.close();
       return;
     }
+    const account = this.account == null ? "" : this.account;
+    if (!validAntigravityAccount(account)) {
+      throw Error("That setting couldn’t be changed.");
+    }
     const server = new this.Transport({
       isolate: true,
       mcpConfig,
       systemPrompt: baseSystemPrompt,
+      ...(account ? { appDataDir: account } : {}),
     });
     this.server = server;
     server.onError = (message) => {
@@ -960,11 +1165,17 @@ class Antigravity {
     if (!this.sessionId) throw Error("Antigravity request failed.");
 
     const models = antigravityModels(session);
-    const model = this.model
+    this.availableModels = models;
+    const configured = this.model
       ? models.find((m) => m.id === this.model)
       : models[0];
-    if (!model)
+    if (!configured)
       throw Error("Select an available Antigravity model in Settings.");
+    this.configuredModel = configured.id;
+    const overrideModel = this.runtimeOverride?.model
+      ? models.find((m) => m.id === this.runtimeOverride.model)
+      : null;
+    const model = overrideModel || configured;
 
     let configOptions = Array.isArray(session.configOptions)
       ? session.configOptions
@@ -983,27 +1194,16 @@ class Antigravity {
         });
       });
     if (this.closed || this.server !== server) return;
+    this.activeModel = model.id;
     if (Array.isArray(modelReply?.configOptions))
       configOptions = modelReply.configOptions;
 
-    const thoughtOption = configOptions.find(
-      (item) => item?.id === "thought_level",
+    configOptions = await this.applyThoughtLevel(
+      server,
+      this.effectiveEffort(),
+      configOptions,
     );
-    const offersLowThought = flatConfigOptions(thoughtOption?.options).some(
-      (o) => o?.value === "low",
-    );
-    if (offersLowThought && thoughtOption?.currentValue !== "low") {
-      const thoughtReply = await server
-        .request("session/set_config_option", {
-          sessionId: this.sessionId,
-          configId: "thought_level",
-          value: "low",
-        })
-        .catch(() => null);
-      if (this.closed || this.server !== server) return;
-      if (Array.isArray(thoughtReply?.configOptions))
-        configOptions = thoughtReply.configOptions;
-    }
+    if (this.closed || this.server !== server) return;
 
     const modeOption = configOptions.find((item) => item?.id === "mode");
     const currentMode =
@@ -1047,7 +1247,211 @@ class Antigravity {
       }
     }
 
-    this.selected?.(model.id, models);
+    this.configOptions = configOptions;
+    this.pendingConfigSync = false;
+    this.selected?.(configured.id, models);
+  }
+
+  effectiveModel() {
+    const override = this.runtimeOverride?.model;
+    if (
+      override &&
+      (this.availableModels.length === 0 ||
+        this.availableModels.some((m) => m.id === override))
+    ) {
+      return override;
+    }
+    return (
+      this.configuredModel || this.model || this.availableModels[0]?.id || ""
+    );
+  }
+
+  effectiveEffort() {
+    if (validAntigravityEffort(this.runtimeOverride?.effort)) {
+      return this.runtimeOverride.effort;
+    }
+    return validAntigravityEffort(this.effort)
+      ? this.effort
+      : defaultAntigravityEffort;
+  }
+
+  async applyThoughtLevel(server, requested, configOptions) {
+    const thoughtOption = configOptions.find(
+      (item) => item?.id === "thought_level",
+    );
+    if (!thoughtOption) return configOptions;
+    const offered = flatConfigOptions(thoughtOption.options)
+      .map((o) => o?.value)
+      .filter(validAntigravityEffort);
+    if (!offered.length) return configOptions;
+    const chain =
+      effortFallbackChains[requested] ||
+      effortFallbackChains[defaultAntigravityEffort];
+    const candidates = chain.filter((level) => offered.includes(level));
+    for (const level of candidates) {
+      try {
+        const reply = await server.request("session/set_config_option", {
+          sessionId: this.sessionId,
+          configId: "thought_level",
+          value: level,
+        });
+        if (this.closed || this.server !== server) return configOptions;
+        this.activeEffort = level;
+        if (Array.isArray(reply?.configOptions)) return reply.configOptions;
+        return configOptions;
+      } catch {
+        if (this.closed || this.server !== server) return configOptions;
+      }
+    }
+    return configOptions;
+  }
+
+  async syncRuntimeConfig(overrideTarget = null) {
+    const run = async () => {
+      if (
+        this.closed ||
+        !this.server ||
+        this.server.closed ||
+        !this.sessionId
+      ) {
+        return {
+          model: this.activeModel || this.effectiveModel(),
+          effort: this.activeEffort || this.effectiveEffort(),
+          readOnly: Boolean(this.runtimeOverride?.readOnly),
+        };
+      }
+      const server = this.server;
+      const sessionId = this.sessionId;
+      const desiredModel = overrideTarget?.model || this.effectiveModel();
+      const targetModel =
+        desiredModel &&
+        (!this.availableModels.length ||
+          this.availableModels.some((m) => m.id === desiredModel))
+          ? desiredModel
+          : this.activeModel || this.configuredModel;
+      const desiredEffort = validAntigravityEffort(overrideTarget?.effort)
+        ? overrideTarget.effort
+        : this.effectiveEffort();
+
+      let configOptions = Array.isArray(this.configOptions)
+        ? this.configOptions
+        : [];
+      let modelChanged = false;
+      if (targetModel && targetModel !== this.activeModel) {
+        const modelReply = await server
+          .request("session/set_config_option", {
+            sessionId,
+            configId: "model",
+            value: targetModel,
+          })
+          .catch(() => {
+            if (this.closed || this.server !== server) return null;
+            return server.request("session/set_model", {
+              sessionId,
+              modelId: targetModel,
+            });
+          });
+        if (this.closed || this.server !== server) return null;
+        this.activeModel = targetModel;
+        modelChanged = true;
+        if (Array.isArray(modelReply?.configOptions)) {
+          configOptions = modelReply.configOptions;
+        }
+      }
+      if (modelChanged || desiredEffort !== this.activeEffort) {
+        configOptions = await this.applyThoughtLevel(
+          server,
+          desiredEffort,
+          configOptions,
+        );
+        if (this.closed || this.server !== server) return null;
+      }
+      this.configOptions = configOptions;
+      if (!overrideTarget) this.pendingConfigSync = false;
+      return {
+        model: this.activeModel,
+        effort: this.activeEffort,
+        readOnly: Boolean(this.runtimeOverride?.readOnly),
+      };
+    };
+    const next = (this.configQueue || Promise.resolve()).then(run, run);
+    this.configQueue = next.catch(() => {});
+    return next;
+  }
+
+  scheduleDeferredConfigSync() {
+    const inflight = this.inflightPrompt;
+    if (!inflight || this.deferredSyncPromise === inflight) return;
+    this.deferredSyncPromise = inflight;
+    inflight.finally(() => {
+      if (this.deferredSyncPromise === inflight)
+        this.deferredSyncPromise = null;
+      queueMicrotask(() => {
+        if (
+          this.pendingConfigSync &&
+          !this.closed &&
+          !this.inflightPrompt &&
+          !this.current &&
+          this.activeAskGen === null
+        ) {
+          this.syncRuntimeConfig().catch(() => {});
+        }
+      });
+    });
+  }
+
+  async setRuntimeOverride({
+    model,
+    effort,
+    extraInstructions,
+    readOnly,
+  } = {}) {
+    if (this.closed) return null;
+    const next = {};
+    if (typeof model === "string" && validModel("antigravity", model)) {
+      next.model = model;
+    }
+    if (validAntigravityEffort(effort)) {
+      next.effort = effort;
+    }
+    if (typeof extraInstructions === "string") {
+      next.extraInstructions = extraInstructions;
+    }
+    if (typeof readOnly === "boolean") {
+      next.readOnly = readOnly;
+    }
+    this.runtimeOverride = next;
+    this.pendingConfigSync = true;
+    await this.ready.catch(() => {});
+    if (this.closed) return null;
+    if (this.inflightPrompt || this.current || this.activeAskGen !== null) {
+      this.scheduleDeferredConfigSync();
+      return {
+        model: this.activeModel || this.effectiveModel(),
+        effort: this.activeEffort || this.effectiveEffort(),
+        readOnly: Boolean(this.runtimeOverride?.readOnly),
+        deferred: true,
+      };
+    }
+    return this.syncRuntimeConfig();
+  }
+
+  async clearRuntimeOverride() {
+    this.runtimeOverride = null;
+    if (this.closed) return null;
+    this.pendingConfigSync = true;
+    await this.ready.catch(() => {});
+    if (this.closed) return null;
+    if (this.inflightPrompt || this.current || this.activeAskGen !== null) {
+      this.scheduleDeferredConfigSync();
+      return {
+        model: this.activeModel || this.effectiveModel(),
+        effort: this.activeEffort || this.effectiveEffort(),
+        readOnly: false,
+        deferred: true,
+      };
+    }
+    return this.syncRuntimeConfig();
   }
 
   handlePermission(msg) {
@@ -1063,6 +1467,8 @@ class Antigravity {
       !!this.current &&
       !this.current.fatal &&
       !this.current.cancelled &&
+      !this.current.readOnly &&
+      !this.runtimeOverride?.readOnly &&
       params.toolCall?.name === "mcp_opensky_desktop_desktop";
     let result;
     if (allowed) {
@@ -1106,6 +1512,12 @@ class Antigravity {
     if (active.fatal) {
       return {
         content: [{ type: "text", text: active.fatal.message }],
+        isError: true,
+      };
+    }
+    if (active.readOnly || this.runtimeOverride?.readOnly) {
+      return {
+        content: [{ type: "text", text: "Read only. No input sent." }],
         isError: true,
       };
     }
@@ -1285,7 +1697,7 @@ class Antigravity {
       typeof update.content.text === "string"
     ) {
       active.reply += update.content.text;
-      this.status(active.reply);
+      if (!active.silent) this.status(active.reply);
     }
   }
 
@@ -1428,6 +1840,32 @@ class Antigravity {
           if (this.closed || g !== this.generation) return;
         }
       }
+      await this.configQueue;
+      if (this.closed || g !== this.generation) return;
+      if (
+        this.pendingConfigSync ||
+        this.activeModel !== this.effectiveModel() ||
+        this.activeEffort !== this.effectiveEffort()
+      ) {
+        await this.syncRuntimeConfig();
+        if (this.closed || g !== this.generation) return;
+      }
+
+      let dynamicContext = "";
+      if (typeof this.contextProvider === "function") {
+        try {
+          const provided = await this.contextProvider({
+            text,
+            hint,
+            model: this.activeModel,
+            effort: this.activeEffort,
+          });
+          if (typeof provided === "string") dynamicContext = provided.trim();
+        } catch {
+          // Dynamic context is advisory; never fail a user turn on provider error.
+        }
+        if (this.closed || g !== this.generation) return;
+      }
 
       const settled = Promise.withResolvers();
       const active = {
@@ -1440,6 +1878,8 @@ class Antigravity {
         replanned: null,
         fatal: null,
         cancelled: false,
+        readOnly: Boolean(this.runtimeOverride?.readOnly),
+        silent: false,
         failTurn: (error) => {
           active.fatal ??= error;
           settled.resolve({ ok: false, error });
@@ -1450,7 +1890,13 @@ class Antigravity {
         },
       };
       this.current = active;
-      const promptText = [hint, text].filter(Boolean).join("\n");
+      const overrideInstructions =
+        typeof this.runtimeOverride?.extraInstructions === "string"
+          ? this.runtimeOverride.extraInstructions.trim()
+          : "";
+      const promptText = [overrideInstructions, dynamicContext, hint, text]
+        .filter(Boolean)
+        .join("\n");
       const prompt = [
         image,
         ...(promptText ? [{ type: "text", text: promptText }] : []),
@@ -1497,12 +1943,179 @@ class Antigravity {
       if (stopReason !== "end_turn") {
         throw Error("Antigravity request failed.");
       }
-      Server.signInLost = false;
+      Server.setSignInLost(this.account, false);
       if (active.replanned?.round === active.rounds && !active.reply.trim())
         throw active.replanned.error;
       this.done(active.reply.trim() || "Done");
     } finally {
       if (this.activeAskGen === g) this.activeAskGen = null;
+      if (
+        this.pendingConfigSync &&
+        !this.closed &&
+        !this.inflightPrompt &&
+        !this.current &&
+        this.activeAskGen === null
+      ) {
+        this.syncRuntimeConfig().catch(() => {});
+      }
+    }
+  }
+
+  async coachLook({ prompt, image, signal } = {}) {
+    if (this.closed || signal?.aborted) return "";
+    if (this.current || this.activeAskGen !== null || this.inflightPrompt) {
+      return "";
+    }
+    await this.ready;
+    if (
+      this.closed ||
+      signal?.aborted ||
+      this.current ||
+      this.activeAskGen !== null ||
+      this.inflightPrompt
+    ) {
+      return "";
+    }
+    const imageUrl =
+      typeof image === "string"
+        ? image
+        : typeof this.frame === "function"
+          ? await this.frame()
+          : null;
+    if (this.closed || signal?.aborted) return "";
+    const img = imageBlock(imageUrl);
+    if (!img) throw Error("Missing screen image.");
+    if (this.current || this.activeAskGen !== null || this.inflightPrompt) {
+      return "";
+    }
+
+    const g = this.generation;
+    const settled = Promise.withResolvers();
+    const active = {
+      reply: "",
+      rounds: 0,
+      view: null,
+      lastFrame: null,
+      frameChanged: false,
+      pending: false,
+      replanned: null,
+      fatal: null,
+      cancelled: false,
+      readOnly: true,
+      silent: true,
+      failTurn: (error) => {
+        active.fatal ??= error;
+        settled.resolve({ ok: false, error });
+      },
+      cancelTurn: () => {
+        active.cancelled = true;
+        settled.resolve({ cancelled: true });
+      },
+    };
+    this.current = active;
+    let onAbort;
+    let switchedForCoach = false;
+    try {
+      if (signal) {
+        onAbort = () => {
+          active.cancelTurn();
+          if (this.sessionId && this.server && !this.server.closed) {
+            this.server.notify("session/cancel", { sessionId: this.sessionId });
+          }
+        };
+        if (signal.aborted) {
+          onAbort();
+          return "";
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+      const coachModel = this.availableModels.some(
+        (m) => m.id === "gemini-helium",
+      )
+        ? "gemini-helium"
+        : this.activeModel || this.effectiveModel();
+      if (this.activeModel !== coachModel || this.activeEffort !== "low") {
+        switchedForCoach = true;
+        await this.syncRuntimeConfig({ model: coachModel, effort: "low" });
+        if (
+          this.closed ||
+          g !== this.generation ||
+          active.cancelled ||
+          signal?.aborted
+        ) {
+          return "";
+        }
+      }
+
+      const promptText = typeof prompt === "string" ? prompt.trim() : "";
+      const blocks = [
+        img,
+        ...(promptText ? [{ type: "text", text: promptText }] : []),
+      ];
+      const promptWork = this.server.request(
+        "session/prompt",
+        { sessionId: this.sessionId, prompt: blocks },
+        60000,
+      );
+      const inflight = promptWork.then(
+        () => {
+          if (this.inflightPrompt === inflight) this.inflightPrompt = null;
+        },
+        () => {
+          if (this.inflightPrompt === inflight) this.inflightPrompt = null;
+        },
+      );
+      this.inflightPrompt = inflight;
+      const outcome = await Promise.race([
+        promptWork.then(
+          (res) => ({ ok: true, res }),
+          (error) => ({ ok: false, error }),
+        ),
+        settled.promise,
+      ]);
+      promptWork.catch(() => {});
+      if (
+        this.closed ||
+        g !== this.generation ||
+        outcome.cancelled ||
+        active.cancelled ||
+        signal?.aborted
+      ) {
+        return "";
+      }
+      if (active.fatal) throw active.fatal;
+      if (!outcome.ok) throw outcome.error;
+      const stopReason = outcome.res?.stopReason;
+      if (stopReason === "cancelled") return "";
+      if (stopReason === "refusal") {
+        throw Error(
+          "Antigravity refused the request. It may not be available in your location or on your account.",
+        );
+      }
+      if (stopReason !== "end_turn") {
+        throw Error("Antigravity request failed.");
+      }
+      Server.setSignInLost(this.account, false);
+      return active.reply.trim();
+    } finally {
+      if (signal && onAbort) signal.removeEventListener("abort", onAbort);
+      if (this.current === active) this.current = null;
+      const needsRestore =
+        (switchedForCoach || this.pendingConfigSync) &&
+        (this.activeModel !== this.effectiveModel() ||
+          this.activeEffort !== this.effectiveEffort());
+      if (
+        needsRestore &&
+        !this.closed &&
+        !this.inflightPrompt &&
+        !this.current &&
+        this.activeAskGen === null
+      ) {
+        await this.syncRuntimeConfig().catch(() => {});
+      } else if (needsRestore && !this.closed) {
+        this.pendingConfigSync = true;
+        this.scheduleDeferredConfigSync();
+      }
     }
   }
 
@@ -1565,4 +2178,6 @@ module.exports = {
   command,
   inspect,
   tooOld,
+  discoverAccounts,
+  createAccountId,
 };

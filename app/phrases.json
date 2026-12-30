@@ -452,7 +452,13 @@
     "up": ["Role para cima", "Rola para cima", "Desloca para cima"],
     "calculator": ["Abra a calculadora", "Abre a calculadora"],
     "browser": ["Abra o navegador", "Abre o navegador"],
-    "stop": ["Para", "Pare"],
+    "stop": [
+      "Para",
+      "Pare",
+      "Parar de ouvir",
+      "Pare de ouvir",
+      "Para de ouvir"
+    ],
     "listening": "A ouvir",
     "working": "A processar",
     "done": "Concluído"
@@ -462,7 +468,13 @@
     "up": ["Role para cima", "Rola para cima"],
     "calculator": ["Abra a calculadora", "Abre a calculadora"],
     "browser": ["Abra o navegador", "Abre o navegador"],
-    "stop": ["Para", "Pare"],
+    "stop": [
+      "Para",
+      "Pare",
+      "Parar de ouvir",
+      "Pare de ouvir",
+      "Para de ouvir"
+    ],
     "listening": "Ouvindo",
     "working": "Processando",
     "done": "Pronto"

@@ -4,8 +4,49 @@
   border-radius: var(--radius-sheet);
   margin: 0 auto;
   overflow: hidden;
-  transition: width var(--motion-move) var(--ease-out);
+  position: relative;
+  transition:
+    width var(--motion-move) var(--ease-out),
+    box-shadow var(--motion-arrive) var(--ease-out);
   width: 240px;
+}
+#bar::before {
+  background: var(--lol-surface);
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity var(--motion-arrive) var(--ease-out);
+  z-index: 0;
+}
+#bar > * {
+  position: relative;
+  z-index: 1;
+}
+#bar.lol-mode,
+.lol-mode #bar {
+  box-shadow:
+    inset 0 0 0 1px var(--color-lol-glow),
+    inset 0 0 var(--space-3) var(--color-lol-glow),
+    0 0 var(--space-5) var(--color-lol-glow);
+}
+#bar.lol-mode::before,
+.lol-mode #bar::before {
+  opacity: 1;
+}
+#bar.lol-mode.lol-urgent {
+  box-shadow:
+    inset 0 0 0 2px var(--color-warn),
+    inset 0 0 var(--space-4) var(--color-lol-glow),
+    0 0 var(--space-5) var(--color-lol-glow);
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  #bar.lol-mode::before,
+  .lol-mode #bar::before {
+    background: var(--color-lol-surface-solid);
+  }
 }
 #command {
   align-items: center;
@@ -148,6 +189,21 @@
 .reply a {
   color: var(--color-ice);
   cursor: pointer;
+}
+.lol-alert-title {
+  color: var(--color-warn);
+  display: block;
+  font-size: var(--size-caption);
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+  overflow-wrap: anywhere;
+}
+.reply.lol-alert {
+  border-left: var(--space-1) solid var(--color-lol-accent);
+  padding-left: var(--space-3);
+}
+.reply.lol-alert.urgent {
+  border-left-color: var(--color-warn);
 }
 .cmds > div {
   border-top: 1px solid var(--color-line);

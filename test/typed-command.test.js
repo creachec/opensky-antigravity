@@ -110,9 +110,17 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     });
     stub("../app/controls/window-mac", options.macSource);
   }
-  const { sharesNames } = require("../app/providers");
+  const {
+    sharesNames,
+    validAntigravityAccount,
+    validAntigravityEffort,
+    defaultAntigravityEffort,
+  } = require("../app/providers");
   stub("../app/providers", {
     sharesNames,
+    validAntigravityAccount,
+    validAntigravityEffort,
+    defaultAntigravityEffort,
     credentials: () => ({}),
     listensOnOpen: () => false,
     takeProviderEnvironment: () => ({}),

@@ -134,11 +134,11 @@ const once = (text) => text.replace(/^(\p{L}.*?)(?:[\s\p{P}]*\1)+$/u, "$1");
 const spokenStop = (text) => stops.has(once(stopText(spoken(text))));
 // “Stop” ends the work first. “Stop listening” always ends listening too.
 const stopsListening = (text) =>
-  spokenStop(text) && /listening|듣기|聆[听聽]/iu.test(text);
+  spokenStop(text) && /listening|듣기|聆[听聽]|de ouvir/iu.test(text);
 // Opens Opensky's own settings, not the computer's. Whisper has no single way to
 // write the name, and “your settings” is what it always hears.
 const settingsCommand = (text) =>
-  /^(?:hey )?(?:open |show )?open[ -]?s[kp]e?ys? settings?$|^(?:open|show(?: me)?|change) your settings$|^(?:open ?sky|오픈 ?스카이) ?설정(?: ?열어(?: ?줘)?)?$|^(?:打开|打開|開啟)? ?open ?sky ?的? ?(?:设置|設定)$/u.test(
+  /^(?:hey )?(?:open |show )?open[ -]?s[kp]e?ys? settings?$|^(?:open|show(?: me)?|change) your settings$|^(?:open ?sky|오픈 ?스카이) ?설정(?: ?열어(?: ?줘)?)?$|^(?:打开|打開|開啟)? ?open ?sky ?的? ?(?:设置|設定)$|^(?:(?:hey|ei|oi) )?(?:(?:abrir|abra|abre|mostrar|mostre|mostra)(?: as)? )?configura[cç][oõ]es do open[ -]?s[kp]e?y$/u.test(
     withoutTrailingPunctuation(
       text.normalize("NFKC").toLowerCase().replace(/[’',]/g, ""),
     ).trim(),

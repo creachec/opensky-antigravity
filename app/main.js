@@ -61,7 +61,13 @@ const {
   whisperLanguage,
   onlyName,
 } = require("./languages");
-const { LocalCommands, folders, programs, validate } = require("./commands");
+const {
+  LocalCommands,
+  folders,
+  programs,
+  validate,
+  mutates,
+} = require("./commands");
 const { saveFile } = require("./save-file");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
 const Live = require("./realtime");
@@ -88,7 +94,21 @@ const {
   Antigravity,
   Server: AntigravityServer,
   command: antigravityCommand,
+  discoverAccounts: rawDiscoverAccounts,
+  createAccountId: rawCreateAccountId,
 } = require("./antigravity");
+const discoverAccounts =
+  typeof rawDiscoverAccounts === "function" ? rawDiscoverAccounts : () => [];
+const createAccountId =
+  typeof rawCreateAccountId === "function"
+    ? rawCreateAccountId
+    : (label = "") =>
+        "opensky-ag-" +
+        (String(label || "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 32) || "profile");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -108,7 +128,17 @@ const {
   askLess,
   listensOnOpen,
   setUpBefore,
+  validAntigravityAccount,
+  validAntigravityEffort,
+  defaultAntigravityEffort,
 } = require("./providers");
+const { createAdobeStudio } = require("./adobe");
+const { adobeAppFromInfo } = require("./adobe/shortcuts");
+const {
+  createLolCoach,
+  parseLolCommand,
+  formatBuildForPrompt,
+} = require("./lol");
 const { scrollCheck } = require("./controls/outcome");
 const {
   WindowOnly,
@@ -269,8 +299,15 @@ function cancelAntigravityAuth() {
   antigravityAuth = null;
   previous?.close("Sign-in cancelled.");
 }
-async function antigravityAccount(login) {
+async function antigravityAccount(login, accountId) {
   cancelAntigravityAuth();
+  const hasExplicitAccount = typeof accountId === "string";
+  const requested = hasExplicitAccount
+    ? accountId
+    : config.antigravityAccount || "";
+  if (!validAntigravityAccount(requested))
+    return { ok: false, error: "That setting couldn’t be changed." };
+  const targetAccount = requested;
   try {
     antigravityCommand();
   } catch {
@@ -282,7 +319,10 @@ async function antigravityAccount(login) {
   }
   let server;
   try {
-    server = antigravityAuth = new AntigravityServer({ isolate: true });
+    server = antigravityAuth = new AntigravityServer({
+      isolate: true,
+      ...(targetAccount ? { appDataDir: targetAccount } : {}),
+    });
     await server.open();
     if (antigravityAuth !== server)
       return { ok: false, error: "Sign-in cancelled." };
@@ -321,7 +361,26 @@ async function antigravityAccount(login) {
         ok: false,
         error: "Select an available Antigravity model in Settings.",
       };
-    return { ok: true, models, version: server.version };
+    const result = { ok: true, models, version: server.version };
+    const accounts = discoverAccounts({
+      saved: config.antigravityAccounts || [],
+    });
+    if (Array.isArray(state.efforts)) result.efforts = state.efforts;
+    if (targetAccount || typeof state.account === "string")
+      result.account = targetAccount || state.account || "";
+    if (
+      hasExplicitAccount ||
+      targetAccount ||
+      Array.isArray(state.efforts) ||
+      accounts.length
+    ) {
+      result.installed = true;
+      result.works = true;
+      result.outdated = false;
+      result.signedIn = true;
+      result.accounts = accounts;
+    }
+    return result;
   } catch (error) {
     if (server && antigravityAuth !== server)
       return { ok: false, error: "Sign-in cancelled." };
@@ -703,6 +762,188 @@ function topFrame() {
     return null;
   }
 }
+const adobeStudio = createAdobeStudio({
+  log: (...args) => console.warn("[adobe]", ...args),
+});
+function activeAppInfo() {
+  try {
+    return frontApp() || null;
+  } catch {
+    return null;
+  }
+}
+const lolCoach = createLolCoach({
+  captureFrame: async () => {
+    if (
+      busy ||
+      voice ||
+      executing !== undefined ||
+      checkingComputer ||
+      reviewing() ||
+      setup?.active ||
+      !bar ||
+      bar.isDestroyed() ||
+      bar.isFocused() ||
+      windowOnly.active
+    )
+      return null;
+    try {
+      return await media("frame");
+    } catch {
+      return null;
+    }
+  },
+  analyzeFrame: async ({ image, prompt, signal }) => {
+    if (
+      busy ||
+      voice ||
+      executing !== undefined ||
+      checkingComputer ||
+      reviewing() ||
+      setup?.active ||
+      bar?.isFocused() ||
+      signal?.aborted ||
+      !configured()
+    )
+      return "";
+    let client = live;
+    if (!client) {
+      try {
+        client = connect();
+      } catch {
+        return "";
+      }
+    }
+    if (typeof client?.coachLook !== "function") return "";
+    return client.coachLook({ prompt, image, signal });
+  },
+  onStateChange: (state) => {
+    ui("lolMode", {
+      active: !!state.active,
+      role: state.role || "",
+      champion: state.champion || "",
+    });
+    if (state.active) {
+      live
+        ?.setRuntimeOverride?.({
+          model: "gemini-helium",
+          effort: "low",
+          readOnly: true,
+        })
+        .catch(() => {});
+    } else {
+      live?.clearRuntimeOverride?.().catch(() => {});
+    }
+    refreshSettings();
+  },
+  onAlert: ({ text, urgent }) => {
+    ui("lolAlert", {
+      alert: text,
+      title: urgent ? "GANK / ALERTA" : "Coach LoL",
+      urgent: !!urgent,
+    });
+  },
+  log: (...args) => console.warn("[lol]", ...args),
+});
+function formatLolSummary(st) {
+  if (st.build) return formatBuildForPrompt(st.build);
+  const parts = [];
+  if (st.champion) parts.push(st.champion);
+  if (st.role && st.role !== "auto") parts.push(st.role.toUpperCase());
+  return parts.length
+    ? "Coach LoL ativo (" + parts.join(" · ") + ")."
+    : "Coach LoL ativo · monitorando mapa, objetivos e matchups (Helium Low).";
+}
+function sanitizeLolOpts(raw) {
+  if (raw == null) return {};
+  if (typeof raw !== "object" || Array.isArray(raw))
+    throw Error("That setting couldn’t be changed.");
+  const out = {};
+  for (const key of ["role", "champion"]) {
+    const value = raw[key];
+    if (value == null) continue;
+    if (typeof value !== "string")
+      throw Error("That setting couldn’t be changed.");
+    const trimmed = value.trim();
+    if (trimmed.length > 40) throw Error("That setting couldn’t be changed.");
+    if (trimmed) out[key] = trimmed;
+  }
+  return out;
+}
+async function setLolCoach(enabled, opts = {}) {
+  const on = Boolean(enabled);
+  if (on) await lolCoach.enable(sanitizeLolOpts(opts));
+  else {
+    await lolCoach.disable();
+    if (!busy && !voice) releaseScreen();
+  }
+  refreshSettings();
+  return settings();
+}
+async function handleLolCommand(cmd) {
+  if (cmd.type === "enable") {
+    const st = await lolCoach.enable(
+      sanitizeLolOpts({
+        role: cmd.role,
+        champion: cmd.champion,
+      }),
+    );
+    const summary = formatLolSummary(st);
+    ui("lolMode", {
+      active: true,
+      role: st.role || "",
+      champion: st.champion || "",
+      title: "Coach LoL",
+      alert: summary,
+    });
+    refreshSettings();
+    return summary;
+  }
+  if (cmd.type === "disable") {
+    await lolCoach.disable();
+    if (!busy && !voice) releaseScreen();
+    refreshSettings();
+    end("note", "Coach LoL desativado.");
+    return "Coach LoL desativado.";
+  }
+  if (cmd.type === "set_context" || cmd.type === "lookup_build") {
+    const st = await lolCoach.setContext({
+      role: cmd.role,
+      champion: cmd.champion,
+      forceLookup: cmd.type === "lookup_build",
+    });
+    const summary = formatLolSummary(st);
+    ui("lolAlert", {
+      alert: summary,
+      title: st.champion ? "Coach LoL · " + st.champion : "Coach LoL",
+      urgent: false,
+    });
+    return summary;
+  }
+  if (cmd.type === "pause_proactive") {
+    lolCoach.pauseProactive();
+    const msg = "Alertas proativos pausados.";
+    ui("lolAlert", {
+      alert: msg,
+      title: "Coach LoL",
+      urgent: false,
+      compact: true,
+    });
+    return msg;
+  }
+  if (cmd.type === "resume_proactive") {
+    lolCoach.resumeProactive();
+    const msg = "Alertas proativos retomados.";
+    ui("lolAlert", {
+      alert: msg,
+      title: "Coach LoL",
+      urgent: false,
+      compact: true,
+    });
+    return msg;
+  }
+  return "";
+}
 const guard = new Guard({
   access: platformAccess(),
   scope: windowOnly,
@@ -826,6 +1067,8 @@ const guard = new Guard({
   leftText,
   smallChange,
   movement,
+  adobeAnalyze: (step) => adobeStudio.analyzeScript(step),
+  adobeScriptsMode: () => config.adobeScriptsMode || "ask",
 });
 function reviewMode() {
   return reviewLevel(config);
@@ -1105,6 +1348,11 @@ function change(name, value) {
     refreshSettings();
     return settings();
   }
+  if (name === "lolCoach") {
+    if (typeof value !== "boolean")
+      throw Error("That setting couldn’t be changed.");
+    return setLolCoach(value);
+  }
   const next = setOption(config, name, value);
   if (["autoListen", "wake"].includes(name) && value && config.voice === false)
     throw Error("Turn on Voice first.");
@@ -1123,6 +1371,8 @@ function change(name, value) {
       "voice",
       "shareControls",
       "oneWindow",
+      "antigravityAccount",
+      "antigravityEffort",
     ].includes(name)
   )
     stop();
@@ -1192,6 +1442,16 @@ function settings() {
     hypr: !!driver.hypr,
     gnome: !!driver.gnome,
     permissions: permissionState(),
+    antigravityAccount: config.antigravityAccount || "",
+    antigravityAccounts: discoverAccounts({
+      saved: config.antigravityAccounts || [],
+    }),
+    antigravityEffort: validAntigravityEffort(config.antigravityEffort)
+      ? config.antigravityEffort
+      : defaultAntigravityEffort,
+    adobeScriptsMode: config.adobeScriptsMode || "ask",
+    lolCoach: !!lolCoach.getState().active,
+    lolState: lolCoach.getState(),
   };
 }
 function hearsDirectly() {
@@ -1245,7 +1505,52 @@ setupHandler("set", (event, name, value) => {
   return change(name, value);
 });
 handle("account", (login) => account(login === true));
-handle("antigravityAccount", (login) => antigravityAccount(login === true));
+handle("antigravityAccount", (login, accountId) =>
+  antigravityAccount(
+    login === true,
+    typeof accountId === "string" ? accountId : undefined,
+  ),
+);
+handle("antigravityAccounts", () => ({
+  accounts: discoverAccounts({ saved: config.antigravityAccounts || [] }),
+  active: config.antigravityAccount || "",
+}));
+handle("addAntigravityAccount", async (rawLabel) => {
+  const label = typeof rawLabel === "string" ? rawLabel.trim() : "";
+  if (!label || label.length > 60)
+    throw Error("Enter a name for the new account.");
+  const id = createAccountId(label);
+  const res = await antigravityAccount(true, id);
+  if (!res.ok) throw Error(res.error || "Antigravity request failed.");
+  const existing = Array.isArray(config.antigravityAccounts)
+    ? config.antigravityAccounts.filter((entry) => entry?.id !== id)
+    : [];
+  const nextAccounts = [...existing, { id, label }].slice(0, 20);
+  write({
+    ...config,
+    antigravityAccounts: nextAccounts,
+    antigravityAccount: id,
+  });
+  const accounts = discoverAccounts({
+    saved: config.antigravityAccounts || [],
+  });
+  stop();
+  refreshSettings();
+  return {
+    ok: true,
+    account: id,
+    accounts,
+    signedIn: true,
+    models: res.models || [],
+    efforts: res.efforts || [],
+  };
+});
+handle("adobeStatus", () => adobeStudio.status());
+handle("installAdobeBridge", () => adobeStudio.installBridge());
+handle("setLolCoach", async (enabled, opts) => {
+  if (typeof enabled !== "boolean") throw Error("Choose on or off.");
+  return setLolCoach(enabled, sanitizeLolOpts(opts));
+});
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -1371,7 +1676,14 @@ handle("shortcut", async (action, value) => {
 let connectionRequest = 0;
 handle("connect", async (choice) => {
   const request = ++connectionRequest;
-  const { connection, model, key = "", address } = choice || {};
+  const {
+    connection,
+    model,
+    key = "",
+    address,
+    antigravityAccount: chosenAccount,
+    antigravityEffort: chosenEffort,
+  } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
   const same = connection === provider() && config.provider;
@@ -1387,6 +1699,12 @@ handle("connect", async (choice) => {
         preferences: config.preferences || "",
         reviewMode: reviewMode(),
         shareControls: same ? config.shareControls : false,
+        ...(validAntigravityAccount(chosenAccount)
+          ? { antigravityAccount: chosenAccount }
+          : {}),
+        ...(validAntigravityEffort(chosenEffort)
+          ? { antigravityEffort: chosenEffort }
+          : {}),
       },
       safeStorage,
       providerEnv,
@@ -1428,7 +1746,13 @@ handle("connect", async (choice) => {
                 : "Select an available ChatGPT vision model in Settings.",
             );
         } else {
-          const res = await antigravityAccount(false);
+          const res = await antigravityAccount(
+            false,
+            typeof next.antigravityAccount === "string" &&
+              next.antigravityAccount
+              ? next.antigravityAccount
+              : undefined,
+          );
           if (!res.ok) throw Error(res.error);
           if (!res.models.some((m) => m.id === model))
             throw Error("Select an available Antigravity model in Settings.");
@@ -2272,6 +2596,7 @@ function goesOn(message) {
 function stop(message = "", { listen = false } = {}) {
   const again = listen && goesOn(message);
   const blocked = message && guard.blocked && guard.reason;
+  if (lolCoach.getState().active) lolCoach.pauseProactive();
   windowOnly.clear();
   candidate = undefined;
   forgetLesson();
@@ -2768,11 +3093,15 @@ function doing({ action, text }) {
       click: "Clicking",
       double_click: "Clicking",
       right_click: "Clicking",
+      middle_click: "Middle-clicking…",
+      drag: "Dragging…",
       type: "Typing",
       press: "Pressing keys",
       scroll: "Scrolling",
       copy_region: "Taking a screenshot",
       record: "Recording",
+      adobe_inspect: "Inspecting Adobe project…",
+      adobe_script: "Running Adobe script…",
     }[action] || "Working",
   );
 }
@@ -2845,6 +3174,10 @@ async function act(steps, localOnly = false, checkCapture) {
 // desktop and the expected pointer for the entire sequence, including waits.
 async function runBatch(steps, localOnly, resolveStep, checkCapture) {
   if (request?.readOnly) throw Error("Look again only checks the result.");
+  if (lolCoach.getState().active && steps.some(mutates))
+    throw Error(
+      "League of Legends coach is read-only. Turn it off to control the desktop.",
+    );
   if (executing === epoch || reviewing())
     throw Error("Paused · Another action is pending.");
   const token = (executing = epoch);
@@ -2969,7 +3302,10 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     (!!resolveStep ||
       steps.some(
         ({ action }) =>
-          action.includes("click") || action === "move" || action === "scroll",
+          action.includes("click") ||
+          action === "drag" ||
+          action === "move" ||
+          action === "scroll",
       ));
   let inputDisplay = usePixels && shared();
   const area = () =>
@@ -3074,8 +3410,10 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
     }
     const a = s.action;
     if (token !== epoch) throw Error("Cancelled");
-    const pointerInput = a.includes("click") || a === "scroll";
-    physical = pointerInput || ["press", "type", "move", "open"].includes(a);
+    const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
+    physical =
+      pointerInput ||
+      ["press", "type", "move", "open", "adobe_script"].includes(a);
     if (voice && ownPointer && driver.typing()) guard.concurrent = true;
     if (await adrift(s)) s = { ...s, ...(await windowMiddle(bounds)) };
     // Without a place, it means where the person is pointing.
@@ -3083,7 +3421,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       await pointerRests(check);
       steering = true;
     }
-    if (split && physical) {
+    if (split && physical && a !== "adobe_script") {
       // Without it, a Mac can't say which window has the keyboard either.
       if (mac && a !== "open" && !trusted()) throw Error(needsAccess);
       away = !pointed && (await screenForInput(signal));
@@ -3101,14 +3439,18 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
         else checkPoint(last);
       }
     }
-    if (physical && (away || guard.concurrent || guard.backgroundWindow)) {
+    if (
+      physical &&
+      a !== "adobe_script" &&
+      (away || guard.concurrent || guard.backgroundWindow)
+    ) {
       if (windowOnly.active || localOnly || a !== "click" || s.x == null)
         throw Error(needsFocus);
       background = true;
     }
     if (
       (driver.hypr && a === "open") ||
-      !["label", "line", "box", "open", "record"].includes(a)
+      !["label", "line", "box", "open", "record", "adobe_inspect"].includes(a)
     )
       await check();
     status(doing(s));
@@ -3230,18 +3572,28 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       signal.throwIfAborted();
       checkCapture?.();
       const double = a === "double_click" ? 2 : 1;
+      const button =
+        a === "right_click"
+          ? "right"
+          : a === "middle_click"
+            ? "middle"
+            : "left";
       // Windows tells that a button went down, not how often.
       starts({ clicks: mac ? double : 1 });
-      await driver.click(
-        place,
-        a === "right_click" ? "right" : "left",
-        double,
-        signal,
-      );
+      if (s.modifiers?.length)
+        await driver.click(place, button, double, signal, s.modifiers);
+      else await driver.click(place, button, double, signal);
       hand.at = performance.now();
       // Look once, so the next press counts by itself.
       driver.clicks?.();
     };
+    const sendScroll = () =>
+      s.dx || s.modifiers?.length
+        ? driver.scroll(s.dy || 0, {
+            dx: s.dx || 0,
+            modifiers: s.modifiers || [],
+          })
+        : driver.scroll(s.dy);
     starts({ strokes: mac && a === "press" ? 1 : 0 });
     const stays = !localOnly && target ? guard.stays() : null;
     const verify = async () => {
@@ -3341,7 +3693,117 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       if (windowOnly.active) await check();
       continue;
     }
+    if (a === "adobe_inspect") {
+      const targetApp =
+        !s.app || s.app === "auto"
+          ? adobeAppFromInfo(activeAppInfo()) || "aftereffects"
+          : s.app;
+      const data = await adobeStudio.inspect(targetApp, {
+        scope: s.scope || "summary",
+        signal,
+      });
+      const snippet = JSON.stringify(data).slice(0, 12000);
+      result = [result, snippet].filter(Boolean).join(" ");
+      continue;
+    }
+    if (a === "adobe_script") {
+      const out = await adobeStudio.runScript({
+        app: s.app,
+        script: s.script,
+        recipe: s.recipe,
+        params: s.params,
+        label: s.label,
+        undoGroup: s.undoGroup,
+        signal,
+      });
+      const snippet = JSON.stringify(out).slice(0, 8000);
+      result = [result, snippet].filter(Boolean).join(" ");
+      await verify();
+      continue;
+    }
     if (mac && !trusted()) throw Error(needsAccess);
+    if (a === "drag") {
+      const from = gridPoint(bounds, s);
+      const to = gridPoint(bounds, { x: s.toX, y: s.toY });
+      last = to;
+      await shown;
+      await check();
+      const toDip = (pt) => (windows ? screen.screenToDipPoint(pt) : pt);
+      const dipFrom = toDip(from);
+      const dipTo = toDip(to);
+      let parked = visibility.park(dipFrom) || visibility.park(dipTo);
+      if (!parked && bar && !bar.isDestroyed() && bar.isVisible()) {
+        const b = bar.getBounds();
+        const padX = Math.ceil(clickPatch.width / 2);
+        const padY = Math.ceil(clickPatch.height / 2);
+        const left = Math.min(dipFrom.x, dipTo.x) - padX;
+        const right = Math.max(dipFrom.x, dipTo.x) + padX;
+        const top = Math.min(dipFrom.y, dipTo.y) - padY;
+        const bottom = Math.max(dipFrom.y, dipTo.y) + padY;
+        if (
+          b.x < right &&
+          b.x + b.width > left &&
+          b.y < bottom &&
+          b.y + b.height > top
+        ) {
+          parked = visibility.park();
+        }
+      }
+      if (parked) await delay(35);
+      if (!localOnly) {
+        await guard.recheck(before, s);
+        if (mac && ownPointer) {
+          await pointer.free(before.verify ?? check);
+          if (await bringForward(from, { signal, delay }))
+            await guard.cameForward(before, s);
+        }
+      }
+      if (ownPointer) {
+        await pointer.borrowDrag(
+          from,
+          to,
+          before.verify ?? check,
+          async (screenFrom, screenTo, readyForDrag) => {
+            checkCapture?.();
+            checkDisplay();
+            starts({ clicks: 1 });
+            await driver.drag(screenFrom, screenTo, {
+              button: s.button || "left",
+              modifiers: s.modifiers || [],
+              durationMs: s.durationMs,
+              signal,
+              check: readyForDrag,
+            });
+            hand.at = performance.now();
+            driver.clicks?.();
+          },
+        );
+        arrived = true;
+      } else {
+        await pointerRests(check);
+        await check();
+        starts({ clicks: 1 });
+        await driver.drag(
+          compositor ? from : screen.dipToScreenPoint(from),
+          compositor ? to : screen.dipToScreenPoint(to),
+          {
+            button: s.button || "left",
+            modifiers: s.modifiers || [],
+            durationMs: s.durationMs,
+            signal,
+            check,
+          },
+        );
+        hand.at = performance.now();
+        arrived = true;
+        watchPointer(to);
+      }
+      returned = null;
+      if (!localOnly) await delay(config.slow ? 250 : 55);
+      await verify();
+      if (guard.unverified) break;
+      continue;
+    }
     if (ownPointer && (a === "move" || pointerInput)) {
       // Without a place, it means where the person is pointing.
       const at = p || (await check());
@@ -3365,7 +3827,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       const send = (place) => {
         checkCapture?.();
         checkDisplay();
-        if (a === "scroll") return driver.scroll(s.dy);
+        if (a === "scroll") return sendScroll();
         tapPointer();
         return clicking(place);
       };
@@ -3450,7 +3912,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture, progress) {
       }
       if (a === "scroll") {
         await check();
-        await driver.scroll(s.dy);
+        await sendScroll();
       }
       // It arrived. Where the mouse goes now makes no difference to it.
       steering = false;
@@ -3671,6 +4133,18 @@ function connect() {
     tr: trace,
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
+    account: config.antigravityAccount || "",
+    effort: validAntigravityEffort(config.antigravityEffort)
+      ? config.antigravityEffort
+      : defaultAntigravityEffort,
+    maxZooms: 6,
+    contextProvider: () => {
+      if (lolCoach.getState().active) {
+        const lang = languageCode(config.language);
+        return lolCoach.getPromptContext(lang === "auto" ? locale : lang);
+      }
+      return adobeStudio.buildPromptContext(activeAppInfo());
+    },
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here"
       ? {
@@ -3744,10 +4218,29 @@ function connect() {
         request = undefined;
         return tr("Type browser commands in the bar.");
       }
+      const lolCmd = parseLolCommand(text, {
+        active: lolCoach.getState().active,
+      });
+      if (lolCmd) {
+        request = undefined;
+        return handleLolCommand(lolCmd);
+      }
       rememberRequest(text);
       acted = false;
-      if (!isWorkflow(text)) return undefined;
-      return inPlace(() => runWorkflow(text, true));
+      if (isWorkflow(text)) return inPlace(() => runWorkflow(text, true));
+      if (!shortcuts.peek(text, config.language)) {
+        const adobeStep = adobeStudio.matchLocalShortcut(
+          text,
+          activeAppInfo(),
+          config.language,
+        );
+        if (adobeStep) {
+          return inPlace(() => act([adobeStep], true)).then(
+            (res) => res || tr("Done"),
+          );
+        }
+      }
+      return undefined;
     },
     controlRefs: namesShared(),
     observe: (frame, share = true) =>
@@ -3912,6 +4405,18 @@ function connect() {
     },
     arm,
   });
+  if (
+    lolCoach.getState().active &&
+    typeof client.setRuntimeOverride === "function"
+  ) {
+    client
+      .setRuntimeOverride({
+        model: "gemini-helium",
+        effort: "low",
+        readOnly: true,
+      })
+      .catch(() => {});
+  }
   return (live = client);
 }
 ipcMain.handle("settings", (event) => {
@@ -4435,6 +4940,15 @@ ipcMain.on("command", (event, input, editor) => {
     }
     return runBrowser(command);
   }
+  const lolCmd = parseLolCommand(input, {
+    active: lolCoach.getState().active,
+  });
+  if (lolCmd) {
+    request = undefined;
+    return handleLolCommand(lolCmd).catch((error) =>
+      problem(error?.message || "Coach LoL error."),
+    );
+  }
   rememberRequest(input);
   return run(input, request.number);
 });
@@ -4528,7 +5042,9 @@ async function run(input, command, scroll) {
   if (command === undefined) numbers.clear();
   const step =
     command === undefined
-      ? (scroll ?? shortcuts.match(input, config.language))
+      ? (scroll ??
+        shortcuts.match(input, config.language) ??
+        adobeStudio.matchLocalShortcut(input, activeAppInfo(), config.language))
       : { action: "numbers", command };
   // Matching “a little more” consumes the direction. Keep it on this request
   // so a pause before input can't turn Carry on into a model request.
@@ -4687,6 +5203,9 @@ function cleanup() {
   closeLabelWorker();
   live?.close();
   live = null;
+  lolCoach.watcher.stop();
+  if (lolCoach.getState().active) lolCoach.disable().catch(() => {});
+  adobeStudio.stop().catch(() => {});
   auth?.close();
   auth = null;
   cancelAntigravityAuth();
@@ -4786,6 +5305,7 @@ else
         if (!setup?.coach?.isFocused()) noteWindow();
       });
     if (!waylandOnly) {
+      adobeStudio.start().catch(() => {});
       // Before the first connection, while the windows load.
       trustSystem();
       followSystemProxy(session.defaultSession);

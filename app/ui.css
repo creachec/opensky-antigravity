@@ -9,10 +9,16 @@
     var(--color-surface-top),
     var(--color-surface-bottom)
   );
+  --lol-surface: linear-gradient(
+    155deg,
+    var(--color-lol-surface-top),
+    var(--color-lol-surface-bottom)
+  );
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root {
     --surface: var(--color-surface-solid);
+    --lol-surface: var(--color-lol-surface-solid);
   }
 }
 * {
@@ -71,6 +77,39 @@ button svg {
 .surface {
   background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--color-line);
+}
+:root.lol-mode,
+.lol-mode {
+  --color-well: var(--color-lol-well);
+}
+.surface.lol-themable {
+  position: relative;
+  transition: box-shadow var(--motion-arrive) var(--ease-out);
+}
+.surface.lol-themable::before {
+  background: var(--lol-surface);
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity var(--motion-arrive) var(--ease-out);
+  z-index: 0;
+}
+.surface.lol-themable > * {
+  position: relative;
+  z-index: 1;
+}
+.surface.lol-themable.lol-mode,
+.lol-mode .surface.lol-themable {
+  box-shadow:
+    inset 0 0 0 1px var(--color-lol-glow),
+    0 0 var(--space-5) var(--color-lol-glow);
+}
+.surface.lol-themable.lol-mode::before,
+.lol-mode .surface.lol-themable::before {
+  opacity: 1;
 }
 
 /* Buttons */
@@ -150,6 +189,36 @@ button svg {
     var(--color-sky) 60%,
     var(--color-indigo)
   );
+  overflow: hidden;
+  position: relative;
+}
+.rnd.mic::before {
+  background: linear-gradient(
+    160deg,
+    var(--color-stop),
+    var(--color-lol-accent) 60%,
+    var(--color-lol-surface-solid)
+  );
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity var(--motion-arrive) var(--ease-out);
+  z-index: 0;
+}
+.rnd.mic > * {
+  position: relative;
+  z-index: 1;
+}
+.lol-mode .rnd.mic::before {
+  opacity: 1;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .rnd.mic::before {
+    background: var(--color-lol-accent);
+  }
 }
 .rnd.stop {
   background: var(--color-primary);

@@ -203,9 +203,9 @@ test("catalogs prefer voice, require vision, and exclude batch-only or tool-less
     ],
   });
   assert.deepEqual(agyFromConfig, [
+    { id: "gemini-helium", name: "Gemini Helium", preferred: true },
     { id: "gemini-4-neon", name: "Gemini 4 Neon", preferred: false },
     { id: "gemini-4-carbon", name: "Gemini 4 Carbon", preferred: false },
-    { id: "gemini-helium", name: "Gemini Helium", preferred: true },
     { id: "zeta-model", name: "Zeta", preferred: false },
   ]);
   const agyFromFallback = antigravityModels({

@@ -160,6 +160,13 @@ const chatModels = [
 ];
 const antigravityModels = [
   {
+    id: "gemini-helium",
+    name: "Gemini Helium",
+    detail: "Fast and available on every Antigravity plan.",
+    recommended: true,
+    defaultEffort: "medium",
+  },
+  {
     id: "gemini-4-neon",
     name: "Gemini 4 Neon",
     detail: "Flagship reasoning model from your Antigravity plan.",
@@ -169,12 +176,14 @@ const antigravityModels = [
     name: "Gemini 4 Carbon",
     detail: "Strong frontier model for complex desktop tasks.",
   },
-  {
-    id: "gemini-helium",
-    name: "Gemini Helium",
-    detail: "Fast and available on every Antigravity plan.",
-  },
 ];
+const antigravityEfforts = [
+  { id: "low", name: "Low" },
+  { id: "medium", name: "Medium", recommended: true },
+  { id: "high", name: "High" },
+  { id: "xhigh", name: "Extra" },
+];
+const defaultAntigravityEffort = "medium";
 
 // Happens on this computer. A key that two services share needs an answer.
 function recognize(value) {
@@ -220,6 +229,8 @@ if (typeof module !== "undefined")
     browsable,
     chatModels,
     antigravityModels,
+    antigravityEfforts,
+    defaultAntigravityEffort,
     recognize,
     serviceFor,
     serviceName,

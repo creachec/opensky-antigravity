@@ -16,7 +16,7 @@
       class="surface"
       role="alertdialog"
       aria-labelledby="title"
-      aria-describedby="details"
+      aria-describedby="adobe-meta details script-code"
     >
       <header>
         <img alt="" src="../../assets/icon.svg" />
@@ -37,9 +37,36 @@
       </header>
       <section>
         <h1 id="title" class="sh" dir="auto"></h1>
+        <div id="adobe-meta" hidden>
+          <span id="adobe-app" dir="auto"></span>
+          <span id="adobe-sep" aria-hidden="true">·</span>
+          <span id="adobe-badge">
+            <i id="adobe-mark" class="st" aria-hidden="true"></i>
+            <span id="adobe-badge-text"></span>
+          </span>
+        </div>
         <p id="details" class="sp2" dir="auto" tabindex="0"></p>
+        <pre
+          id="script-code"
+          class="script-code"
+          dir="ltr"
+          tabindex="0"
+          hidden
+        ></pre>
         <div id="picture" hidden>
           <img id="preview" alt="" /><i id="ring" hidden></i>
+          <svg
+            id="drag-overlay"
+            viewBox="0 0 320 104"
+            aria-hidden="true"
+            hidden
+          >
+            <line id="drag-halo" x1="0" y1="0" x2="0" y2="0" />
+            <line id="drag-line" x1="0" y1="0" x2="0" y2="0" />
+            <circle id="drag-start" cx="0" cy="0" r="5" />
+            <polygon id="drag-head" points="0,0 0,0 0,0" />
+            <circle id="drag-end" cx="0" cy="0" r="4" />
+          </svg>
         </div>
         <div class="two">
           <button id="cancel" class="btn sec" type="button"></button>

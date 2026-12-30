@@ -36,6 +36,12 @@ contextBridge.exposeInMainWorld("sky", {
         "checkUpdates",
         "openLink",
         "openSetup",
+        "adobeStatus",
+        "installAdobeBridge",
+        "setLolCoach",
+        "antigravityAccount",
+        "antigravityAccounts",
+        "addAntigravityAccount",
       ].includes(name)
     )
       return ipc.invoke(name, ...args);

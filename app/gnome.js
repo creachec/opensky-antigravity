@@ -25,6 +25,33 @@ const symbols = {
   shift: 0xffe1,
   alt: 0xffe9,
   meta: 0xffeb,
+  f1: 0xffbe,
+  f2: 0xffbf,
+  f3: 0xffc0,
+  f4: 0xffc1,
+  f5: 0xffc2,
+  f6: 0xffc3,
+  f7: 0xffc4,
+  f8: 0xffc5,
+  f9: 0xffc6,
+  f10: 0xffc7,
+  f11: 0xffc8,
+  f12: 0xffc9,
+  num0: 0xffb0,
+  num1: 0xffb1,
+  num2: 0xffb2,
+  num3: 0xffb3,
+  num4: 0xffb4,
+  num5: 0xffb5,
+  num6: 0xffb6,
+  num7: 0xffb7,
+  num8: 0xffb8,
+  num9: 0xffb9,
+  numenter: 0xff8d,
+  "num+": 0xffab,
+  "num-": 0xffad,
+  "num*": 0xffaa,
+  "num/": 0xffaf,
 };
 
 function isGnomeWayland(env) {
@@ -438,23 +465,42 @@ function gnome(options) {
         throw Error("Invalid pointer coordinates.");
       await portal.call("move", { x, y });
     },
-    click: ({ x, y }, button, count) =>
-      portal.call("click", {
-        x,
-        y,
-        button: button === "right" ? "right" : "left",
-        count,
-      }),
-    async scroll(dy) {
+    async click({ x, y }, button = "left", count = 1, signal, modifiers = []) {
+      signal?.throwIfAborted();
+      if (button === "middle")
+        throw Error("Middle click is not supported on GNOME Wayland.");
+      if (button !== "left" && button !== "right")
+        throw Error("Unsupported mouse button");
+      if (modifiers !== undefined && !Array.isArray(modifiers))
+        throw Error("Unsupported modifier");
+      if (Array.isArray(modifiers) && modifiers.length)
+        throw Error("Modifier clicks are not supported on GNOME Wayland.");
+      await portal.call("click", { x, y, button, count });
+    },
+    async scroll(dy, options = {}) {
+      const { dx = 0, modifiers = [] } = options || {};
+      if (modifiers !== undefined && !Array.isArray(modifiers))
+        throw Error("Unsupported modifier");
+      if (Array.isArray(modifiers) && modifiers.length)
+        throw Error("Modifier scrolling is not supported on GNOME Wayland.");
+      if (dx)
+        throw Error("Horizontal scrolling is not supported on GNOME Wayland.");
       if (!dy) return;
       const steps = Math.sign(dy) * Math.max(1, Math.round(Math.abs(dy) / 100));
       await portal.call("scroll", { steps });
     },
-    press: (names) =>
-      portal.call("press", {
-        // The helper finds letters on the active keyboard layout.
-        keys: names.map((name) => symbols[name] ?? name),
-      }),
+    async drag() {
+      throw Error("Dragging is not supported on GNOME Wayland.");
+    },
+    press(names) {
+      const keys = names.map((name) => {
+        if (Object.hasOwn(symbols, name)) return symbols[name];
+        // Single characters are resolved by gnome-portal.py on the active layout.
+        if (typeof name === "string" && name.length === 1) return name;
+        throw Error("Unsupported shortcut");
+      });
+      return portal.call("press", { keys });
+    },
     // GNOME can only press keys that the active layout has.
     typable: async (text) => (await portal.call("typable", { text })).typable,
     type: (text) => portal.call("type", { text }),

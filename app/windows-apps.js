@@ -7,6 +7,9 @@ const office = (exe) => [
   "Microsoft Office/root/Office16/" + exe,
   "Microsoft Office/Office16/" + exe,
 ];
+const adobeYears = [2028, 2027, 2026, 2025, 2024];
+const adobe = (folder, exe) =>
+  adobeYears.map((year) => `Adobe/${folder} ${year}/${exe}`);
 const chrome = "Google/Chrome/Application/chrome.exe";
 const apps = {
   chrome: { label: "Google Chrome", paths: [chrome], user: chrome },
@@ -20,6 +23,22 @@ const apps = {
     label: "VS Code",
     paths: ["Microsoft VS Code/Code.exe"],
     user: "Programs/Microsoft VS Code/Code.exe",
+  },
+  premiere: {
+    label: "Adobe Premiere Pro",
+    paths: adobe("Adobe Premiere Pro", "Adobe Premiere Pro.exe"),
+  },
+  aftereffects: {
+    label: "Adobe After Effects",
+    paths: adobe("Adobe After Effects", "Support Files/AfterFX.exe"),
+  },
+  mediaencoder: {
+    label: "Adobe Media Encoder",
+    paths: adobe("Adobe Media Encoder", "Adobe Media Encoder.exe"),
+  },
+  photoshop: {
+    label: "Adobe Photoshop",
+    paths: adobe("Adobe Photoshop", "Photoshop.exe"),
   },
   whatsapp: {
     label: "WhatsApp",

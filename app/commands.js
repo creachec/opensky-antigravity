@@ -1,3 +1,4 @@
+const { isDeepStrictEqual } = require("node:util");
 const {
   quickCommand,
   spoken,
@@ -46,6 +47,17 @@ const aliases = {
   "system preferences": "settings",
   "photo booth": "camera",
   "apple music": "music",
+  premiere: "premiere",
+  "premiere pro": "premiere",
+  "adobe premiere": "premiere",
+  "adobe premiere pro": "premiere",
+  "after effects": "aftereffects",
+  "adobe after effects": "aftereffects",
+  aftereffects: "aftereffects",
+  "media encoder": "mediaencoder",
+  "adobe media encoder": "mediaencoder",
+  photoshop: "photoshop",
+  "adobe photoshop": "photoshop",
 };
 // "Chrome", "Google Chrome.app" and "Safari" mean listed programs.
 function appName(text) {
@@ -64,7 +76,7 @@ const shortcutHint =
 
 // Every desktop driver accepts these chords.
 const chordPattern =
-  "(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]-]|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)";
+  "(?:(?:primary|ctrl|alt|shift|meta)\\s*\\+\\s*){0,4}(?:[a-z0-9,./=[\\]`\\\\;'-]|f(?:1[0-2]|[1-9])|num(?:[0-9]|enter|[+*/-])|space|enter|tab|escape|backspace|delete|home|end|left|right|up|down|pageup|pagedown)";
 const chordOnly = new RegExp("^" + chordPattern + "$", "i");
 // Models and people spell the same keys many ways. Map every alias onto a
 // canonical chord the drivers and chordPattern already accept.
@@ -121,17 +133,111 @@ const aliasKeys = {
   leftbracket: "[",
   bracketright: "]",
   rightbracket: "]",
+  backtick: "`",
+  tilde: "`",
+  grave: "`",
+  backslash: "\\",
+  semicolon: ";",
+  quote: "'",
+  apostrophe: "'",
+  numpad0: "num0",
+  numpad1: "num1",
+  numpad2: "num2",
+  numpad3: "num3",
+  numpad4: "num4",
+  numpad5: "num5",
+  numpad6: "num6",
+  numpad7: "num7",
+  numpad8: "num8",
+  numpad9: "num9",
+  numpad_0: "num0",
+  numpad_1: "num1",
+  numpad_2: "num2",
+  numpad_3: "num3",
+  numpad_4: "num4",
+  numpad_5: "num5",
+  numpad_6: "num6",
+  numpad_7: "num7",
+  numpad_8: "num8",
+  numpad_9: "num9",
+  "numpad 0": "num0",
+  "numpad 1": "num1",
+  "numpad 2": "num2",
+  "numpad 3": "num3",
+  "numpad 4": "num4",
+  "numpad 5": "num5",
+  "numpad 6": "num6",
+  "numpad 7": "num7",
+  "numpad 8": "num8",
+  "numpad 9": "num9",
+  kp0: "num0",
+  kp1: "num1",
+  kp2: "num2",
+  kp3: "num3",
+  kp4: "num4",
+  kp5: "num5",
+  kp6: "num6",
+  kp7: "num7",
+  kp8: "num8",
+  kp9: "num9",
+  numpadenter: "numenter",
+  numpad_enter: "numenter",
+  "numpad enter": "numenter",
+  kpenter: "numenter",
+  kp_enter: "numenter",
+  numpadadd: "num+",
+  numpad_add: "num+",
+  numplus: "num+",
+  numadd: "num+",
+  kpadd: "num+",
+  numpadsubtract: "num-",
+  numpad_subtract: "num-",
+  numminus: "num-",
+  numsub: "num-",
+  kpsubtract: "num-",
+  numpadmultiply: "num*",
+  numpad_multiply: "num*",
+  nummul: "num*",
+  nummult: "num*",
+  kpmultiply: "num*",
+  numpaddivide: "num/",
+  numpad_divide: "num/",
+  numdiv: "num/",
+  kpdivide: "num/",
 };
+// Split a shortcut on "+", preserving a trailing literal "num+" key without
+// dropping empty components from "+delete", "ctrl++a" or "ctrl+enter+".
+function splitShortcut(value) {
+  const match = /(^|[+\s])num\+$/i.exec(value);
+  if (!match) return value.split("+");
+  const prefix = value.slice(0, match.index);
+  if (match[1] === "+") return [...prefix.split("+"), "num+"];
+  const parts = prefix.split("+");
+  parts[parts.length - 1] += match[1] + "num+";
+  return parts;
+}
 // Empty components stay in the result so chordOnly and the drivers reject
 // "+delete", "ctrl++a" and "ctrl+enter+" instead of dropping them. A literal
 // plus stays unsupported: unshifted "=" types "=" on a US layout.
 function normalizeShortcut(value) {
-  return value
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\s*\+\s*/g, "+")
-    .split("+")
+  const trimmed = value.toLowerCase().replace(/\s+/g, " ").trim();
+  const trailingNumPlus = /(^|[+\s])num\+$/.exec(trimmed);
+  const body = trailingNumPlus
+    ? trimmed.slice(0, trailingNumPlus.index + trailingNumPlus[1].length)
+    : trimmed;
+  const collapsed = body.replace(/\s*\+\s*/g, "+");
+  let parts;
+  if (trailingNumPlus) {
+    if (collapsed.endsWith("+"))
+      parts = [...collapsed.slice(0, -1).split("+"), "num+"];
+    else if (collapsed) {
+      parts = collapsed.split("+");
+      parts[parts.length - 1] += "num+";
+    } else parts = ["num+"];
+  } else {
+    parts = collapsed.split("+");
+  }
+  return parts
     .map((part) => (Object.hasOwn(aliasKeys, part) ? aliasKeys[part] : part))
     .join("+");
 }
@@ -212,8 +318,7 @@ function local(input, language, platform = process.platform) {
     // Whisper can write just one plus in “Command Shift + P”. Preserve
     // every explicit separator, including the empty keys in “Ctrl ++ P”.
     if (press.includes(" "))
-      press = press
-        .split("+")
+      press = splitShortcut(press)
         .map((part) => {
           const words = part.split(" ");
           const modifiers = [];
@@ -295,6 +400,8 @@ const actions = [
   "click",
   "double_click",
   "right_click",
+  "middle_click",
+  "drag",
   "scroll",
   "press",
   "type",
@@ -304,6 +411,20 @@ const actions = [
   "copy_region",
   "record",
   "wait",
+  "adobe_inspect",
+  "adobe_script",
+];
+const dragModifiers = ["primary", "ctrl", "alt", "shift", "meta"];
+const dragButtons = ["left", "right", "middle"];
+const adobeApps = ["aftereffects", "premiere"];
+const adobeScopes = ["summary", "timeline", "selection", "effects", "project"];
+const modifierActions = [
+  "click",
+  "double_click",
+  "right_click",
+  "middle_click",
+  "drag",
+  "scroll",
 ];
 const { effects } = require("./controls/cost");
 const number = { type: "number", minimum: 0, maximum: 1000 };
@@ -332,13 +453,46 @@ const tool = {
             action: { type: "string", enum: actions },
             x: number,
             y: number,
+            toX: {
+              ...number,
+              description: "End X position (0–1000) for drag.",
+            },
+            toY: {
+              ...number,
+              description: "End Y position (0–1000) for drag.",
+            },
             w: number,
             h: number,
+            button: {
+              type: "string",
+              enum: dragButtons,
+              description: "Mouse button for drag (default left).",
+            },
+            modifiers: {
+              type: "array",
+              items: { type: "string", enum: dragModifiers },
+              maxItems: 3,
+              description:
+                "Optional held modifiers for click, drag, or scroll (e.g. ['shift'] or ['alt']).",
+            },
+            durationMs: {
+              type: "integer",
+              minimum: 80,
+              maximum: 4000,
+              description: "Smooth drag duration in ms (default 320).",
+            },
             text: {
               type: "string",
               description:
                 "Literal typing, label, shortcut or app name: " +
                 appNames.join(", "),
+            },
+            dx: {
+              type: "integer",
+              minimum: -3000,
+              maximum: 3000,
+              description:
+                "Horizontal scroll amount (-3000 to 3000). Positive scrolls right.",
             },
             dy: {
               type: "integer",
@@ -350,6 +504,41 @@ const tool = {
             seconds: {
               type: "number",
               description: "Recording length, 1–15 seconds",
+            },
+            app: {
+              type: "string",
+              enum: [...adobeApps, "auto"],
+              description:
+                "Target Adobe app for adobe_inspect or adobe_script.",
+            },
+            scope: {
+              type: "string",
+              enum: adobeScopes,
+              description: "Inspection scope for adobe_inspect.",
+            },
+            script: {
+              type: "string",
+              description:
+                "ES3 ExtendScript code to run inside After Effects or Premiere Pro (up to 20000 chars).",
+            },
+            recipe: {
+              type: "string",
+              description: "Built-in Adobe editing recipe ID for adobe_script.",
+            },
+            params: {
+              type: "object",
+              description:
+                "JSON parameters object for the built-in Adobe recipe.",
+            },
+            label: {
+              type: "string",
+              description:
+                "Short human-readable UndoGroup label for adobe_script.",
+            },
+            undoGroup: {
+              type: "boolean",
+              description:
+                "Wrap After Effects script in app.beginUndoGroup (default true).",
             },
             effect: {
               type: "string",
@@ -417,6 +606,9 @@ const oneAtATime =
   "Not sent. Send one call at a time and inspect the new screen before the next one.";
 
 // The same actions in nearly the same places.
+const sameModifiers = (a, b) =>
+  (a?.length ?? 0) === (b?.length ?? 0) &&
+  (a ?? []).every((m, idx) => m === b[idx]);
 const repeats = (before, now) =>
   before.length === now.length &&
   now.every((step, i) => {
@@ -426,8 +618,18 @@ const repeats = (before, now) =>
       step.ref === old.ref &&
       step.text === old.text &&
       step.dy === old.dy &&
+      step.dx === old.dx &&
+      step.button === old.button &&
+      step.app === old.app &&
+      step.scope === old.scope &&
+      step.recipe === old.recipe &&
+      step.script === old.script &&
+      isDeepStrictEqual(step.params ?? null, old.params ?? null) &&
+      sameModifiers(step.modifiers, old.modifiers) &&
       Math.abs((step.x ?? 0) - (old.x ?? 0)) <= 25 &&
-      Math.abs((step.y ?? 0) - (old.y ?? 0)) <= 25
+      Math.abs((step.y ?? 0) - (old.y ?? 0)) <= 25 &&
+      Math.abs((step.toX ?? 0) - (old.toX ?? 0)) <= 25 &&
+      Math.abs((step.toY ?? 0) - (old.toY ?? 0)) <= 25
     );
   });
 
@@ -531,11 +733,158 @@ function validate(steps) {
       if (!chordOnly.test(s.text))
         throw new UnsupportedCommand("Unsupported shortcut", shortcutHint);
     }
-    if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
-      throw new InvalidPlan(
-        "Invalid scroll amount",
-        "Give dy as a whole number from -3000 to 3000.",
-      );
+    if (s.modifiers !== undefined) {
+      if (!modifierActions.includes(a))
+        throw new InvalidPlan(
+          "Invalid modifiers",
+          "modifiers is only allowed on click, drag, and scroll actions.",
+        );
+      if (
+        !Array.isArray(s.modifiers) ||
+        s.modifiers.length < 1 ||
+        s.modifiers.length > 3
+      )
+        throw new InvalidPlan(
+          "Invalid modifiers",
+          "Give 1 to 3 unique modifiers from primary, ctrl, alt, shift, meta.",
+        );
+      const seen = new Set();
+      const normalized = [];
+      for (const entry of s.modifiers) {
+        if (typeof entry !== "string")
+          throw new InvalidPlan(
+            "Invalid modifiers",
+            "Give 1 to 3 unique modifiers from primary, ctrl, alt, shift, meta.",
+          );
+        const raw = entry.trim().toLowerCase();
+        const key = Object.hasOwn(aliasKeys, raw) ? aliasKeys[raw] : raw;
+        if (!dragModifiers.includes(key) || seen.has(key))
+          throw new InvalidPlan(
+            "Invalid modifiers",
+            "Give 1 to 3 unique modifiers from primary, ctrl, alt, shift, meta.",
+          );
+        seen.add(key);
+        normalized.push(key);
+      }
+      s.modifiers = normalized;
+    }
+    if (a === "drag") {
+      if (
+        ![x, y, s.toX, s.toY].every(
+          (n) => Number.isFinite(n) && n >= 0 && n <= 1000,
+        )
+      )
+        throw new InvalidPosition("Invalid position");
+      if (
+        s.button !== undefined &&
+        (typeof s.button !== "string" || !dragButtons.includes(s.button))
+      )
+        throw new InvalidPlan(
+          "Invalid drag button",
+          "Use left, right, or middle for drag button.",
+        );
+      if (
+        s.durationMs !== undefined &&
+        (!Number.isInteger(s.durationMs) ||
+          s.durationMs < 80 ||
+          s.durationMs > 4000)
+      )
+        throw new InvalidPlan(
+          "Invalid drag duration",
+          "Give durationMs as a whole number from 80 to 4000.",
+        );
+    }
+    if (a === "scroll") {
+      if (s.dx == null) {
+        if (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000)
+          throw new InvalidPlan(
+            "Invalid scroll amount",
+            "Give dy as a whole number from -3000 to 3000.",
+          );
+      } else {
+        if (!Number.isInteger(s.dx) || Math.abs(s.dx) > 3000)
+          throw new InvalidPlan(
+            "Invalid scroll amount",
+            "Give dx as a whole number from -3000 to 3000.",
+          );
+        if (s.dy == null) s.dy = 0;
+        else if (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000)
+          throw new InvalidPlan(
+            "Invalid scroll amount",
+            "Give dy as a whole number from -3000 to 3000.",
+          );
+      }
+    }
+    if (a === "adobe_inspect") {
+      if (s.app == null) s.app = "auto";
+      else if (
+        typeof s.app !== "string" ||
+        ![...adobeApps, "auto"].includes(s.app)
+      )
+        throw new InvalidPlan(
+          "Invalid Adobe app",
+          "Use aftereffects, premiere, or auto.",
+        );
+      if (s.scope == null) s.scope = "summary";
+      else if (typeof s.scope !== "string" || !adobeScopes.includes(s.scope))
+        throw new InvalidPlan(
+          "Invalid Adobe scope",
+          "Use summary, timeline, selection, effects, or project.",
+        );
+    }
+    if (a === "adobe_script") {
+      if (typeof s.app !== "string" || !adobeApps.includes(s.app))
+        throw new InvalidPlan(
+          "Invalid Adobe app",
+          "Give app as aftereffects or premiere.",
+        );
+      const hasScript = s.script != null;
+      const hasRecipe = s.recipe != null;
+      if (hasScript === hasRecipe)
+        throw new InvalidPlan(
+          "Invalid Adobe script",
+          "Provide either script or recipe for adobe_script.",
+        );
+      if (
+        hasScript &&
+        (typeof s.script !== "string" ||
+          !s.script.trim() ||
+          s.script.length > 20000)
+      )
+        throw new InvalidPlan(
+          "Invalid Adobe script",
+          "script must be a non-empty string up to 20000 characters.",
+        );
+      if (
+        hasRecipe &&
+        (typeof s.recipe !== "string" || !/^[a-z0-9_]{2,64}$/.test(s.recipe))
+      )
+        throw new InvalidPlan(
+          "Invalid Adobe recipe",
+          "recipe must match /^[a-z0-9_]{2,64}$/.",
+        );
+      if (
+        s.params != null &&
+        (typeof s.params !== "object" || Array.isArray(s.params))
+      )
+        throw new InvalidPlan(
+          "Invalid Adobe params",
+          "params must be a JSON object.",
+        );
+      if (
+        s.label != null &&
+        (typeof s.label !== "string" || !s.label.trim() || s.label.length > 120)
+      )
+        throw new InvalidPlan(
+          "Invalid Adobe label",
+          "label must be a non-empty string up to 120 characters.",
+        );
+      if (s.undoGroup != null && typeof s.undoGroup !== "boolean")
+        throw new InvalidPlan(
+          "Invalid Adobe undoGroup",
+          "undoGroup must be a boolean.",
+        );
+    }
     if (
       a === "record" &&
       (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
@@ -570,14 +919,17 @@ function validate(steps) {
 }
 const mutates = (s) =>
   s.action.includes("click") ||
-  ["type", "press", "scroll", "open"].includes(s.action);
+  ["drag", "type", "press", "scroll", "open", "adobe_script"].includes(
+    s.action,
+  );
 // The result of a click, scroll or app change cannot be the picture used to
 // choose a subsequent point. So a plan runs up to that click, and the AI looks
 // again before it decides about the rest.
 function nextLook(steps) {
   let changes = false;
   const end = steps.findIndex((step) => {
-    if (changes && step.action.includes("click")) return true;
+    if (changes && (step.action.includes("click") || step.action === "drag"))
+      return true;
     changes ||= mutates(step);
     return false;
   });
@@ -602,6 +954,11 @@ function validateModel(steps) {
   return steps;
 }
 module.exports = {
+  actions,
+  dragModifiers,
+  dragButtons,
+  adobeApps,
+  adobeScopes,
   chineseCommands,
   cleanTranscript,
   spoken,
@@ -609,6 +966,7 @@ module.exports = {
   local,
   navigation,
   normalizeShortcut,
+  splitShortcut,
   LocalCommands,
   programs,
   folders,

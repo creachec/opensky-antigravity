@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld("sky", {
         "connect",
         "account",
         "antigravityAccount",
+        "antigravityAccounts",
+        "addAntigravityAccount",
         "connector",
         "onDevice",
         "permissions",

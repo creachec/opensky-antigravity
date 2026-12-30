@@ -36,6 +36,7 @@ const safeKey =
 function centerButton(step, item) {
   return (
     step.action === "click" &&
+    !step.modifiers?.length &&
     pressable(item) &&
     Math.abs(step.x - item.x) <= 1 &&
     Math.abs(step.y - item.y) <= 1
@@ -53,9 +54,12 @@ function expectedState(step, control) {
 }
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
+  if (step.action === "adobe_inspect") return false;
   if (step.action.includes("click")) return true;
   if (step.action === "press") return !safeKey.test(step.text);
-  return ["record", "copy_region", "type"].includes(step.action);
+  return ["drag", "adobe_script", "record", "copy_region", "type"].includes(
+    step.action,
+  );
 }
 function upToNextLook(steps) {
   const end = nextLook(steps);
@@ -65,7 +69,28 @@ function upToNextLook(steps) {
     note: `Step ${end + 1} and later were not sent. A click needs a picture from after the last change. Inspect the new image and decide about the rest again.`,
   };
 }
-function signature({ action, x, y, dy, text }, item) {
+function signature(step, item) {
+  const { action, x, y, toX, toY, button, modifiers, dy, dx, text } = step;
+  if (action === "drag") {
+    return {
+      action,
+      x,
+      y,
+      toX,
+      toY,
+      button: button || "left",
+      modifiers: Array.isArray(modifiers) ? modifiers.slice() : [],
+    };
+  }
+  if (action === "adobe_script") {
+    return JSON.stringify([
+      action,
+      step.app || "",
+      step.recipe || "",
+      step.script || "",
+      step.params ?? null,
+    ]);
+  }
   if (action.includes("click")) {
     if (!item) {
       return Number.isFinite(x) && Number.isFinite(y)
@@ -74,17 +99,98 @@ function signature({ action, x, y, dy, text }, item) {
     }
     return JSON.stringify([action, item.target.window, item.target.control.id]);
   }
-  if (action === "scroll") return JSON.stringify([action, dy]);
+  if (action === "scroll") return JSON.stringify([action, dy ?? 0, dx ?? 0]);
   return JSON.stringify([action, text]);
 }
 function repeats(attempt, retry) {
   if (!retry || typeof retry !== "object" || typeof attempt !== "object")
     return attempt === retry;
-  return (
-    attempt.action === retry.action &&
-    Math.abs(attempt.x - retry.x) < 5 &&
-    Math.abs(attempt.y - retry.y) < 5
-  );
+  if (attempt.action !== retry.action) return false;
+  if (Math.abs(attempt.x - retry.x) >= 5 || Math.abs(attempt.y - retry.y) >= 5)
+    return false;
+  if (attempt.action === "drag") {
+    return (
+      Math.abs(attempt.toX - retry.toX) < 5 &&
+      Math.abs(attempt.toY - retry.toY) < 5 &&
+      (attempt.button || "left") === (retry.button || "left") &&
+      isDeepStrictEqual(attempt.modifiers || [], retry.modifiers || [])
+    );
+  }
+  return true;
+}
+function adobeAppLabel(app) {
+  if (app === "aftereffects") return "After Effects";
+  if (app === "premiere") return "Premiere Pro";
+  return typeof app === "string" && app ? app : "Adobe";
+}
+function normalizeAdobeAnalysis(step, raw) {
+  if (!raw || typeof raw !== "object") {
+    return {
+      code: typeof step.script === "string" ? step.script : "",
+      label: typeof step.label === "string" ? step.label : "",
+      undoGroup: step.undoGroup !== false,
+      app: step.app,
+      adobeAnalysis: {
+        code: typeof step.script === "string" ? step.script : "",
+        risk: "high",
+        reasons: ["Unanalyzed script"],
+        requiresStrictApproval: true,
+        canAutoAllowUndoable: false,
+        undoable: false,
+      },
+    };
+  }
+  const nested =
+    raw.adobeAnalysis && typeof raw.adobeAnalysis === "object"
+      ? raw.adobeAnalysis
+      : raw;
+  const code =
+    typeof raw.code === "string"
+      ? raw.code
+      : typeof nested.code === "string"
+        ? nested.code
+        : typeof step.script === "string"
+          ? step.script
+          : "";
+  const app = raw.app || step.app;
+  const undoGroup =
+    typeof raw.undoGroup === "boolean"
+      ? raw.undoGroup
+      : step.undoGroup !== false;
+  const risk = typeof nested.risk === "string" ? nested.risk : "high";
+  const reasons = Array.isArray(nested.reasons) ? nested.reasons : [];
+  const requiresStrictApproval =
+    typeof nested.requiresStrictApproval === "boolean"
+      ? nested.requiresStrictApproval
+      : risk === "high";
+  const canAutoAllowUndoable =
+    typeof nested.canAutoAllowUndoable === "boolean"
+      ? nested.canAutoAllowUndoable
+      : false;
+  const undoable =
+    typeof nested.undoable === "boolean"
+      ? nested.undoable
+      : app === "aftereffects" && undoGroup !== false && risk !== "high";
+  return {
+    code,
+    label:
+      typeof raw.label === "string"
+        ? raw.label
+        : typeof step.label === "string"
+          ? step.label
+          : "",
+    undoGroup,
+    app,
+    adobeAnalysis: {
+      ...nested,
+      code,
+      risk,
+      reasons,
+      requiresStrictApproval,
+      canAutoAllowUndoable,
+      undoable,
+    },
+  };
 }
 const asClick = ({ x, y }) => ({ action: "click", x, y });
 const stale = () => {
@@ -228,6 +334,9 @@ class Guard {
     barWas = () => null,
     // Where the pointer was when Opensky last looked, if the person shares it.
     mouse = () => null,
+    // Static risk analyzer and policy for ExtendScript execution in Adobe apps.
+    adobeAnalyze,
+    adobeScriptsMode = () => "ask",
   }) {
     Object.assign(this, {
       access,
@@ -258,6 +367,8 @@ class Guard {
       lag,
       barWas,
       mouse,
+      adobeAnalyze,
+      adobeScriptsMode,
     });
     this.reset();
   }
@@ -805,11 +916,12 @@ class Guard {
       // Changing a scroll amount, alternating two buttons or asking for
       // a different reference must not replay an unconfirmed input.
       const stalled = this.stalled.some(
-        ({ attempt, point, action, direction }) =>
+        ({ attempt, point, action, direction, dxDirection }) =>
           (action === "type" && step.action === "type") ||
           (action === "scroll" &&
             step.action === "scroll" &&
-            direction === Math.sign(step.dy)) ||
+            direction === Math.sign(step.dy || 0) &&
+            (dxDirection ?? 0) === Math.sign(step.dx || 0)) ||
           repeats(this.attempt, attempt) ||
           (point && repeats(signature(step), point)),
       );
@@ -823,6 +935,79 @@ class Guard {
       }
     }
     const review = needsReview(step, item);
+    if (step.action === "adobe_inspect") {
+      if (requireReview && observation?.recheckConditions)
+        await observation.recheckConditions();
+      signal.throwIfAborted();
+      return {};
+    }
+    if (step.action === "adobe_script") {
+      await check();
+      const frame =
+        observation?.frame ?? (await this.read().catch(() => "")) ?? "";
+      signal.throwIfAborted();
+      const analyzed = normalizeAdobeAnalysis(step, this.adobeAnalyze?.(step));
+      const { adobeAnalysis, code, undoGroup, app: analyzedApp } = analyzed;
+      const targetApp = analyzedApp || step.app;
+      const appName = adobeAppLabel(targetApp);
+      const kind = cost(step, { adobeAnalysis, app: this.front() });
+      const scriptMode =
+        typeof this.adobeScriptsMode === "function"
+          ? this.adobeScriptsMode()
+          : "ask";
+      const canAutoAllow =
+        scriptMode === "undoable" &&
+        !requireReview &&
+        this.reviewMode() !== "all" &&
+        Boolean(step.recipe) &&
+        !step.script &&
+        targetApp === "aftereffects" &&
+        step.undoGroup !== false &&
+        undoGroup !== false &&
+        adobeAnalysis?.canAutoAllowUndoable === true &&
+        adobeAnalysis?.risk !== "high" &&
+        !adobeAnalysis?.requiresStrictApproval &&
+        (step.effect === "none" || step.effect === "run");
+      if (!canAutoAllow) {
+        const recipeLabel =
+          typeof step.recipe === "string" && step.recipe.trim()
+            ? step.recipe.trim()
+            : "";
+        const proposal = {
+          step,
+          item: null,
+          frame,
+          signal,
+          kind,
+          app: { name: appName },
+          words: "",
+          strict: needsNumber(step, kind),
+          adobeAnalysis,
+          code,
+          adobe: {
+            app: appName,
+            risk: adobeAnalysis?.risk || "high",
+            undoable: Boolean(
+              targetApp === "aftereffects" &&
+              step.undoGroup !== false &&
+              undoGroup !== false &&
+              adobeAnalysis?.risk !== "high",
+            ),
+            reasons: adobeAnalysis?.reasons || [],
+            label: recipeLabel,
+          },
+        };
+        const answer = await this.approve(proposal);
+        if (!answer) throw Error("Action cancelled");
+        this.answered = true;
+        signal.throwIfAborted();
+        await this.delay(85);
+        signal.throwIfAborted();
+        await check(true);
+        signal.throwIfAborted();
+      }
+      return { adobeScript: true, frame };
+    }
     if (step.action === "move" && step.x != null && observation) {
       const now = await this.read();
       signal.throwIfAborted();
@@ -956,7 +1141,7 @@ class Guard {
         this.aimed = at;
       }
       const same =
-        this.patchMatches(frame, now, step, area) ||
+        this.stepPatchMatches(frame, now, step, area) ||
         (await this.lively(before, step, now, area));
       if (same) break;
       if (same === null) looks = 1;
@@ -1016,7 +1201,8 @@ class Guard {
     if (!item) {
       // A matching patch is insufficient when a different window has
       // identical pixels. Keep the original window for the final hit check.
-      const focus = click && (await observation?.focus);
+      const focus =
+        (click || step.action === "drag") && (await observation?.focus);
       signal.throwIfAborted();
       return focus ? { ...before, focus } : before;
     }
@@ -1130,15 +1316,45 @@ class Guard {
         stale();
     };
   }
+  stepPatchMatches(old, now, step, area, except) {
+    if (
+      !area &&
+      step?.action === "drag" &&
+      Number.isFinite(step.toX) &&
+      Number.isFinite(step.toY)
+    ) {
+      return (
+        this.patchMatches(old, now, step, null, except) &&
+        this.patchMatches(
+          old,
+          now,
+          { action: "click", x: step.toX, y: step.toY },
+          null,
+          except,
+        )
+      );
+    }
+    return this.patchMatches(old, now, step, area, except);
+  }
   // Opensky's own bar hides before each step, but it can still be in the pictures
   // for a moment, on a busy Mac for a quarter of a second. Whether that can be why
   // this place looks different.
   underBar(step, area) {
     const [x, y, w, h] = (this.barWas() ?? []).map((part) => part * 1000);
     if (x === undefined) return false;
+    const bar = { x, y, w, h };
+    if (
+      step.action === "drag" &&
+      Number.isFinite(step.toX) &&
+      Number.isFinite(step.toY)
+    ) {
+      const startBox = { x: step.x - 170, y: step.y - 120, w: 340, h: 240 };
+      const endBox = { x: step.toX - 170, y: step.toY - 120, w: 340, h: 240 };
+      return !!overlap(bar, startBox) || !!overlap(bar, endBox);
+    }
     const click = !keys(step) && { x: step.x - 170, y: step.y - 120 };
     const looked = click ? { ...click, w: 340, h: 240 } : area;
-    return !!overlap({ x, y, w, h }, looked ?? everything);
+    return !!overlap(bar, looked ?? everything);
   }
   // An icon can briefly redraw while a typed or spoken request is pending.
   // Take at most one extra look across both pre-click checks. Never change the
@@ -1154,7 +1370,7 @@ class Guard {
     await watch();
     const now = await this.read();
     await watch();
-    return this.patchMatches(frame, now, step);
+    return this.stepPatchMatches(frame, now, step);
   }
   // A game, a video or a lively page never stands still, so its picture can't
   // stay the same. Watch the place for a moment to tell that from a change, such
@@ -1266,7 +1482,7 @@ class Guard {
       frame = await this.read();
       signal.throwIfAborted();
       if (!(await stayed())) return null;
-      calm = this.patchMatches(last, frame, step, area);
+      calm = this.stepPatchMatches(last, frame, step, area);
     }
     // Once more, because they can do something at any time.
     if (!(await stayed())) return null;
@@ -1350,6 +1566,24 @@ class Guard {
     }
     const now = { ...before, focus: null };
     await this.recheck(now, step, area);
+    if (
+      step.action === "drag" &&
+      area &&
+      Number.isFinite(step.toX) &&
+      Number.isFinite(step.toY)
+    ) {
+      const destArea = {
+        x: step.toX - area.w / 2,
+        y: step.toY - area.h / 2,
+        w: area.w,
+        h: area.h,
+      };
+      await this.recheck(
+        now,
+        { action: "click", x: step.toX, y: step.toY },
+        destArea,
+      );
+    }
     before.target = now.target;
   }
   async recheck(before, step, area) {
@@ -1387,7 +1621,7 @@ class Guard {
     const now = await this.read();
     signal.throwIfAborted();
     if (
-      !this.patchMatches(frame, now, step, area) &&
+      !this.stepPatchMatches(frame, now, step, area) &&
       !(await this.lively(before, step, now))
     ) {
       if (same === "late") stale();
@@ -1470,13 +1704,25 @@ class Guard {
     } = {},
   ) {
     if (!mutates(step)) return "";
+    if (step.action === "adobe_script") {
+      this.newest = null;
+      this.typed = null;
+      this.reason = null;
+      this.stalled = [];
+      this.retry = null;
+      return "";
+    }
     this.newest = null;
     this.unfinished = false;
     const done = hand?.at ?? performance.now();
     const { placed } = this;
     this.placed = null;
     // They choose where the next keys go.
-    if (step.action.includes("click") || step.action === "open")
+    if (
+      step.action.includes("click") ||
+      step.action === "drag" ||
+      step.action === "open"
+    )
       this.unplaced = false;
     // Any other input can send the words or open another conversation.
     if (!["type", "scroll"].includes(step.action)) this.typed = null;
@@ -1498,12 +1744,24 @@ class Guard {
       if (!frame) throw Error("No current screen. Paused.");
       return frame;
     };
+    const drag =
+      step.action === "drag" &&
+      Number.isFinite(step.x) &&
+      Number.isFinite(step.y) &&
+      Number.isFinite(step.toX) &&
+      Number.isFinite(step.toY);
+    const dragEnd = drag ? { action: "click", x: step.toX, y: step.toY } : null;
     const local =
       step.action.includes("click") &&
       Number.isFinite(step.x) &&
       Number.isFinite(step.y);
     const scrolling =
-      step.action === "scroll" && this.scrollChanged && hand?.scroll;
+      step.action === "scroll" &&
+      Boolean(step.dy) &&
+      this.scrollChanged &&
+      hand?.scroll;
+    const horizontalScroll =
+      step.action === "scroll" && Boolean(step.dx) && !step.dy;
     let field = step.action === "type" && this.aimed?.field;
     if (field) {
       const frame = this.aimed.frame || everything;
@@ -1513,6 +1771,10 @@ class Guard {
     }
     // Null if much changed where it scrolled, but nobody can tell how far.
     let scrolled = false;
+    const dragUnchanged = (frame) =>
+      this.patchMatches(earlier, frame, step) &&
+      this.patchMatches(earlier, frame, dragEnd) &&
+      this.patchMatches(earlier, frame, { action: "wait" });
     const unchanged = (frame) => {
       scrolled =
         !!scrolling &&
@@ -1525,7 +1787,10 @@ class Guard {
       return (
         frame === earlier ||
         (local && this.patchMatches(earlier, frame, step)) ||
+        (drag && dragUnchanged(frame)) ||
         (scrolling && !scrolled) ||
+        (horizontalScroll &&
+          this.patchMatches(earlier, frame, { action: "wait" })) ||
         (field && !this.leftText(earlier, frame, field, step.text))
       );
     };
@@ -1553,7 +1818,8 @@ class Guard {
       : step.action !== "scroll";
     // With nothing left to do, the AI looks next.
     const looking =
-      !more && (step.action === "press" || step.action.includes("click"));
+      !more &&
+      (step.action === "press" || step.action.includes("click") || drag);
     // A selected tab can sit still above the previous document for several
     // frames. Use the full bounded wait before sharing the new document.
     const switchingTab =
@@ -1579,6 +1845,7 @@ class Guard {
       settle &&
       (looking ||
         scrolling ||
+        horizontalScroll ||
         field ||
         (local ? arrived || !same : opening || late || (!same && compared)))
     ) {
@@ -1622,7 +1889,7 @@ class Guard {
         signal.throwIfAborted();
         // A pane can bounce back at the end of a document. A field can
         // reject a value after briefly displaying it. Check the final view.
-        if (scrolling || field) {
+        if (scrolling || horizontalScroll || field) {
           if (frame !== last) same = unchanged(frame);
         } else same &&= unchanged(frame);
         // A button that lit up under the pointer and went dark again isn't it.
@@ -1641,7 +1908,10 @@ class Guard {
               { action: "wait" },
               narrow ? area : null,
             ) &&
-              (!local || this.patchMatches(last, frame, step))));
+              (!local || this.patchMatches(last, frame, step)) &&
+              (!drag ||
+                (this.patchMatches(last, frame, step) &&
+                  this.patchMatches(last, frame, dragEnd)))));
         quiet = calm ? quiet + 1 : 0;
         const done = looking
           ? moved || i > 2
@@ -1804,7 +2074,8 @@ class Guard {
             // for text in the same field or a page that moved.
             const { clicks, strokes } = this.hands();
             if (clicks !== now.clicks || strokes !== now.strokes) return null;
-            if (scrolling || field) return unchanged(later) ? null : "certain";
+            if (scrolling || horizontalScroll || field)
+              return unchanged(later) ? null : "certain";
             if (local && !unchanged(later)) return "here";
             if (this.patchMatches(earlier, later, { action: "wait" }))
               return null;
@@ -1842,6 +2113,7 @@ class Guard {
           point: local ? signature(step) : null,
           action: step.action,
           direction: Math.sign(step.dy || 0),
+          dxDirection: Math.sign(step.dx || 0),
         });
       }
     } else {

@@ -15,7 +15,41 @@ const { everywhere, onTop } = require("../visibility");
 // `area` is the place that gets the keys, in thousandths of the screen like a
 // step. Its edge is included, where a ring or a warning would be drawn.
 const edge = 4;
-function placeOf({ width, height }, step, area) {
+const clampPixel = (value, limit) =>
+  Math.min(limit - 1, Math.max(0, Math.round((value * limit) / 1000)));
+// A preview crop covering both start and end points of a drag with padding,
+// clamped to the image bounds and at least clickPatch size when space allows.
+function aroundDrag({ width, height }, step) {
+  const sx = clampPixel(step.x, width);
+  const sy = clampPixel(step.y, height);
+  const ex = clampPixel(step.toX, width);
+  const ey = clampPixel(step.toY, height);
+  const padX = Math.min(48, Math.floor(width / 4));
+  const padY = Math.min(36, Math.floor(height / 4));
+  let left = Math.max(0, Math.min(sx, ex) - padX);
+  let top = Math.max(0, Math.min(sy, ey) - padY);
+  let right = Math.min(width, Math.max(sx, ex) + padX + 1);
+  let bottom = Math.min(height, Math.max(sy, ey) + padY + 1);
+  const minW = Math.min(clickPatch.width, width);
+  const minH = Math.min(clickPatch.height, height);
+  if (right - left < minW) {
+    const mid = Math.round((left + right) / 2);
+    left = Math.min(width - minW, Math.max(0, Math.round(mid - minW / 2)));
+    right = left + minW;
+  }
+  if (bottom - top < minH) {
+    const mid = Math.round((top + bottom) / 2);
+    top = Math.min(height - minH, Math.max(0, Math.round(mid - minH / 2)));
+    bottom = top + minH;
+  }
+  return {
+    x: left,
+    y: top,
+    width: Math.max(1, right - left),
+    height: Math.max(1, bottom - top),
+  };
+}
+function placeOf({ width, height }, step, area, { preview = false } = {}) {
   if (area) {
     const left = Math.max(0, Math.floor((area.x * width) / 1000) - edge),
       top = Math.max(0, Math.floor((area.y * height) / 1000) - edge);
@@ -27,6 +61,11 @@ function placeOf({ width, height }, step, area) {
       width: Math.min(width, right) - left,
       height: Math.min(height, bottom) - top,
     };
+  }
+  if (step.action === "drag") {
+    return preview && Number.isFinite(step.toX) && Number.isFinite(step.toY)
+      ? aroundDrag({ width, height }, step)
+      : around({ width, height }, step, clickPatch);
   }
   return step.action.includes("click")
     ? around({ width, height }, step, clickPatch)
@@ -49,13 +88,19 @@ function region(frame, step, marker, area) {
   const image = nativeImage.createFromDataURL(frame);
   const { width, height } = image.getSize();
   if (!width || !height) throw Error("Cannot check the current screen.");
-  const place = placeOf({ width, height }, step, area);
+  const place = placeOf({ width, height }, step, area, { preview: !!marker });
   if (!place) return image;
   if (marker) {
-    marker.x =
-      Math.min(width - 1, Math.round((step.x * width) / 1000)) - place.x;
-    marker.y =
-      Math.min(height - 1, Math.round((step.y * height) / 1000)) - place.y;
+    marker.x = clampPixel(step.x, width) - place.x;
+    marker.y = clampPixel(step.y, height) - place.y;
+    if (
+      step.action === "drag" &&
+      Number.isFinite(step.toX) &&
+      Number.isFinite(step.toY)
+    ) {
+      marker.toX = clampPixel(step.toX, width) - place.x;
+      marker.toY = clampPixel(step.toY, height) - place.y;
+    }
   }
   return image.crop(place);
 }
@@ -67,6 +112,23 @@ const beside = { width: 360, height: 108 };
 function patchMatches(old, current, step, area, except) {
   if (!old || !current) return false;
   if (old === current) return !nativeImage.createFromDataURL(old).isEmpty();
+  if (
+    !area &&
+    step?.action === "drag" &&
+    Number.isFinite(step.toX) &&
+    Number.isFinite(step.toY)
+  ) {
+    return (
+      patchMatches(old, current, { ...step, action: "click" }, null, except) &&
+      patchMatches(
+        old,
+        current,
+        { action: "click", x: step.toX, y: step.toY },
+        null,
+        except,
+      )
+    );
+  }
   const a = region(old, step, null, area),
     b = region(current, step, null, area);
   const size = a.getSize(),
@@ -284,11 +346,11 @@ const wait = 24000;
 const settle = 400;
 
 function pictureOf(step, frame, item) {
-  if (step.action.includes("click")) {
+  if (step.action.includes("click") || step.action === "drag") {
     const marker = {};
     const picture = region(frame, step, marker).toDataURL();
     // Ring the whole control when its size is known.
-    if (item) {
+    if (item && step.action !== "drag") {
       const size = nativeImage.createFromDataURL(frame).getSize();
       marker.w = (item.w * size.width) / 1000 || 0;
       marker.h = (item.h * size.height) / 1000 || 0;
@@ -498,6 +560,9 @@ function approve(
 }
 module.exports = {
   approve,
+  placeOf,
+  region,
+  pictureOf,
   patchMatches,
   leftText,
   smallChange,

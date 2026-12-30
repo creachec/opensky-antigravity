@@ -32,6 +32,11 @@ const macKeys = {
   delete: "Forward Delete",
   pageup: "Page Up",
   pagedown: "Page Down",
+  numenter: "Num Enter",
+  "num+": "Num +",
+  "num-": "Num -",
+  "num*": "Num *",
+  "num/": "Num /",
 };
 const otherKeys = {
   primary: "Ctrl",
@@ -39,7 +44,18 @@ const otherKeys = {
   enter: "Enter",
   pageup: "Page Up",
   pagedown: "Page Down",
+  numenter: "Num Enter",
+  "num+": "Num +",
+  "num-": "Num -",
+  "num*": "Num *",
+  "num/": "Num /",
 };
+function splitChord(chord) {
+  const match = /(^|\+)num\+$/i.exec(chord);
+  if (!match) return chord.split("+");
+  const prefix = chord.slice(0, match.index);
+  return match[1] === "+" ? [...prefix.split("+"), "num+"] : ["num+"];
+}
 function keyNames(chord, platform = process.platform) {
   const mac = platform === "darwin";
   const names = mac
@@ -47,9 +63,12 @@ function keyNames(chord, platform = process.platform) {
     : platform === "linux"
       ? { ...otherKeys, meta: "Super" }
       : otherKeys;
-  return chord
-    .split("+")
-    .map((key) => names[key] || key[0].toUpperCase() + key.slice(1))
+  return splitChord(chord)
+    .map((key) => {
+      if (names[key]) return names[key];
+      if (/^num([0-9])$/i.test(key)) return "Num " + key[3];
+      return key ? key[0].toUpperCase() + key.slice(1) : "";
+    })
     .join(mac ? " " : " + ");
 }
 
@@ -57,14 +76,20 @@ const verbs = {
   click: "Click “{name}”?",
   double_click: "Double-click “{name}”?",
   right_click: "Right-click “{name}”?",
+  middle_click: "Middle-click “{name}”?",
+};
+const adobeAppNames = {
+  aftereffects: "After Effects",
+  premiere: "Premiere Pro",
 };
 function question(
-  { step, item, kind, app, words = "", strict, browser },
+  { step, item, kind, app, words = "", strict, browser, adobeAnalysis, code },
   tr,
   { number, keys = "", platform = process.platform } = {},
 ) {
   const { action } = step;
   const click = action.includes("click");
+  const drag = action === "drag";
   const name =
     item &&
     (item.number ? item.number + " · " : "") +
@@ -73,6 +98,7 @@ function question(
   let title;
   let details = "";
   let no = "Cancel";
+  let extra = {};
   const pressing = () =>
     tr(
       where
@@ -90,16 +116,103 @@ function question(
         : "Opensky will click “{name}”.",
       { name, app: where },
     );
+  const dragging = () => {
+    const base = where
+      ? tr("Opensky will drag in {app}.", { app: where })
+      : tr("Opensky will drag on the screen.");
+    const parts = [];
+    if (step.button && step.button !== "left")
+      parts.push(tr("Button: {button}", { button: step.button }));
+    if (step.modifiers?.length)
+      parts.push(
+        tr("Holding: {keys}", {
+          keys: keyNames(step.modifiers.join("+"), platform),
+        }),
+      );
+    const dx = (step.toX ?? 0) - (step.x ?? 0);
+    const dy = (step.toY ?? 0) - (step.y ?? 0);
+    if (Number.isFinite(dx) && Number.isFinite(dy)) {
+      const arrow =
+        (dx > 15 ? "→" : dx < -15 ? "←" : "") +
+        (dy > 15 ? "↓" : dy < -15 ? "↑" : "");
+      if (arrow) parts.push(arrow);
+    }
+    return parts.length ? base + " " + parts.join(" · ") : base;
+  };
   // What the click, key or text does, in the plainest terms we have.
   const effect = () => {
     if (action === "type") return "“" + visible(step.text) + "”";
     if (action === "press") return pressing();
+    if (drag) return dragging();
     if (name) return clicking();
     return tr(
       "Opensky can’t read what this button does. Check the picture first.",
     );
   };
-  if (browser && (action === "type" || action === "select")) {
+  if (action === "adobe_script") {
+    const adobeAppName =
+      adobeAppNames[step.app] || app?.name || String(step.app || "Adobe");
+    const risk = adobeAnalysis?.risk || (kind === "delete" ? "high" : "medium");
+    const undoable =
+      typeof adobeAnalysis?.undoable === "boolean"
+        ? adobeAnalysis.undoable
+        : step.app === "aftereffects" &&
+          step.undoGroup !== false &&
+          risk !== "high";
+    const reasons = Array.isArray(adobeAnalysis?.reasons)
+      ? adobeAnalysis.reasons.map((reason) => visible(reason))
+      : [];
+    const label =
+      typeof step.recipe === "string" && step.recipe.trim()
+        ? visible(step.recipe.trim())
+        : "";
+    const scriptCode =
+      typeof adobeAnalysis?.code === "string" && adobeAnalysis.code
+        ? adobeAnalysis.code
+        : typeof code === "string" && code
+          ? code
+          : typeof step.script === "string" && step.script
+            ? step.script
+            : typeof step.recipe === "string"
+              ? step.recipe +
+                (step.params ? "(" + JSON.stringify(step.params) + ")" : "()")
+              : "";
+    const shownCode = visible(scriptCode);
+    if (kind === "delete") {
+      title = tr("Delete or modify files via {app} script?", {
+        app: adobeAppName,
+      });
+      no = "Keep it";
+    } else {
+      title = tr("Run script in {app}?", { app: adobeAppName });
+      no = "Don’t run";
+    }
+    const badgeText =
+      risk === "high" || kind === "delete"
+        ? tr("High-risk")
+        : undoable
+          ? platform === "darwin"
+            ? tr("Undoable (⌘Z)")
+            : tr("Undoable (Ctrl+Z)")
+          : "";
+    const lines = [];
+    if (label) lines.push(label);
+    if (risk === "high" || kind === "delete")
+      lines.push(tr("High-risk script — check carefully"));
+    else if (undoable)
+      lines.push(
+        platform === "darwin"
+          ? tr("Undoable with ⌘Z")
+          : tr("Undoable with Ctrl+Z"),
+      );
+    for (const reason of reasons) lines.push("• " + reason);
+    if (shownCode) lines.push(shownCode);
+    details = lines.join("\n");
+    extra = {
+      code: shownCode,
+      adobe: { app: adobeAppName, risk, undoable, reasons, label, badgeText },
+    };
+  } else if (browser && (action === "type" || action === "select")) {
     title =
       action === "select"
         ? tr("Choose an option for “{name}”?", { name })
@@ -144,16 +257,27 @@ function question(
   } else if (action === "press") {
     title = tr("Press {keys}?", { keys: keyNames(step.text, platform) });
     details = where ? tr("In {app}.", { app: where }) : "";
+  } else if (drag) {
+    title = step.modifiers?.length
+      ? tr("Drag with {keys}?", {
+          keys: keyNames(step.modifiers.join("+"), platform),
+        })
+      : tr("Drag here?");
+    details = dragging();
   } else if (name) {
     title = tr(verbs[action], { name });
     details =
       kind === "agree"
         ? tr("This can give access or accept terms.")
         : where && tr("In {app}.", { app: where });
+  } else if (action === "middle_click") {
+    title = tr("Middle-click here?");
+    details = effect();
   } else {
     title = tr("Click here?");
     details = effect();
   }
+  if (drag) extra.drag = true;
   if (browser && kind === "agree")
     details += "\n" + tr("In {app}.", { app: where });
   if (browser && item?.scope)
@@ -178,7 +302,7 @@ function question(
   const how = spoken
     ? tr("Say “{yes}” or “{no}”", { yes: say(number), no })
     : keys && tr("{keys} allows. Esc cancels.", { keys });
-  return { title, details, no, yes: tr("Allow"), how, spoken, click };
+  return { title, details, no, yes: tr("Allow"), how, spoken, click, ...extra };
 }
 
 // A new number for each question. A video, a recording or an answer to an

@@ -342,9 +342,30 @@ class LocalVision {
       const { studio } = this;
       const dialogue =
         !target && conversation(text, this.history, this.preferences);
-      const messages =
-        dialogue ||
-        (target
+      let dynamicContext = "";
+      if (!target && typeof this.contextProvider === "function") {
+        try {
+          const provided = await this.contextProvider({
+            text,
+            model: this.model,
+          });
+          if (typeof provided === "string") dynamicContext = provided.trim();
+        } catch {
+          // Dynamic context is advisory; never fail a user turn on provider error.
+        }
+        if (signal.aborted) return;
+      }
+      const messages = dialogue
+        ? dynamicContext && dialogue[0]?.role === "system"
+          ? [
+              {
+                ...dialogue[0],
+                content: dialogue[0].content + "\n\n" + dynamicContext,
+              },
+              ...dialogue.slice(1),
+            ]
+          : dialogue
+        : target
           ? []
           : [
               {
@@ -359,16 +380,18 @@ class LocalVision {
                         : "")) +
                   (this.zoom ? zoomInstructions : "") +
                   " Preferences: " +
-                  this.preferences,
+                  this.preferences +
+                  (dynamicContext ? "\n\n" + dynamicContext : ""),
               },
               ...this.history,
-            ]);
+            ];
       if (this.here && !target && !dialogue) {
         this.arm();
         this.status("Looking…");
         const kind = await this.sort(text, signal);
         if (signal.aborted) return;
-        if (kind === "answer") return await this.look(text, signal);
+        if (kind === "answer")
+          return await this.look(text, signal, dynamicContext);
       }
       const view = new View(this);
       let box,
@@ -547,7 +570,7 @@ class LocalVision {
     }
   }
   // A question about the screen. Nothing it says can become a click.
-  async look(text, signal) {
+  async look(text, signal, dynamicContext = "") {
     const frame = await this.frame();
     if (signal.aborted) return;
     if (typeof frame !== "string" || !frame.startsWith("data:image/"))
@@ -559,7 +582,11 @@ class LocalVision {
         [
           {
             role: "system",
-            content: answerRules + " Preferences: " + this.preferences,
+            content:
+              answerRules +
+              " Preferences: " +
+              this.preferences +
+              (dynamicContext ? "\n\n" + dynamicContext : ""),
           },
           ...this.history,
           {

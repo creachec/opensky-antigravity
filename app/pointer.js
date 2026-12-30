@@ -73,6 +73,42 @@ class Pointer {
       }
     }
   }
+  // Borrow the real pointer across a drag from `from` to `to` without pinning
+  // it, and restore it to where it started in `finally`. During the drag
+  // itself, Windows GetAsyncKeyState sees Opensky's own synthetic mouse button,
+  // so `readyForDrag` verifies `check()` without rejecting on `pressing()`.
+  async borrowDrag(from, to, check, act, rest = 20) {
+    await this.free(check);
+    const home = this.cursor();
+    const screenFrom = this.toScreen(from);
+    const screenTo = this.toScreen(to);
+    const readyBeforePress = async () => {
+      await check();
+      if (this.driver.pressing?.()) throw Error("Paused · You took control");
+    };
+    const readyForDrag = async () => {
+      await check();
+    };
+    await this.driver.move(screenFrom);
+    try {
+      await this.delay(rest);
+      await readyBeforePress();
+      const now = this.cursor();
+      if (now.x !== from.x || now.y !== from.y) {
+        await this.driver.move(screenFrom);
+        await readyBeforePress();
+      }
+      await act(screenFrom, screenTo, readyForDrag);
+      await this.delay(30);
+    } finally {
+      try {
+        await this.driver.move(this.toScreen(home));
+      } catch {
+        // Windows can refuse to move the pointer after a drag.
+        // Keep the result of the drag, including any error it reported.
+      }
+    }
+  }
 }
 
 // How late the shared screen can be on Windows. It sends up to 24 pictures a

@@ -9,7 +9,7 @@ const {
 } = require("./commands");
 
 const zoomInstructions =
-  ' If a small target is unclear, inspect it first. Use zoom alone in steps, for example [{"action":"zoom","x":400,"y":300,"w":200,"h":150,"effect":"none"}]. Give the top left and size as whole numbers on the 0–1000 full screen. Keep w and h between 10 and 500 and the rectangle inside the screen. This only reads the screen. At most three close-ups per request.';
+  ' If a small target is unclear, inspect it first. Use zoom alone in steps, for example [{"action":"zoom","x":400,"y":300,"w":200,"h":150,"effect":"none"}]. Give the top left and size as whole numbers on the 0–1000 full screen. Keep w and h between 10 and 500 and the rectangle inside the screen. This only reads the screen. At most six close-ups per request.';
 const detailPrompt =
   "Close-up only. Use 0 to 1000 across this image, starting at its top left. Ignore earlier coordinates. Answer, give ONE action at a point in this image, or wait to return to the full screen. Never guess.";
 const firstPrompt =
@@ -22,7 +22,7 @@ const wrongCloseup = {
     "A zoom comes alone in steps, with effect none and whole numbers for x, y, w and h. Keep w and h between 10 and 500, and x + w and y + h at most 1000. To enlarge something in the app itself, use the app's own button or shortcut.",
   nested:
     "This already is a close-up. Act at one point in it, or wait to return to the full screen.",
-  step: "This is a close-up. Send one move, click, double_click, right_click, label, box or line at a point in it, or one wait to return to the full screen. Anything else needs the full screen.",
+  step: "This is a close-up. Send one move, click, double_click, right_click, middle_click, drag, label, box or line at a point in it, or one wait to return to the full screen. Anything else needs the full screen.",
   used: "There are no close-ups left for this request. Decide from the full screen.",
 };
 const desktopTool = (client, closeups = true) =>
@@ -92,25 +92,43 @@ function translate(step, crop, bounds) {
   if (step.action === "wait") return step;
   const { x, y, w, h } = crop;
   const mark = ["box", "line"].includes(step.action);
+  const drag = step.action === "drag";
   if (
     !mark &&
-    !["move", "click", "double_click", "right_click", "label"].includes(
-      step.action,
-    )
+    ![
+      "move",
+      "click",
+      "double_click",
+      "right_click",
+      "middle_click",
+      "drag",
+      "label",
+    ].includes(step.action)
   )
     throw new InvalidCloseup(wrongCloseup.step);
-  if (![step.x, step.y].every(Number.isFinite)) throw Error("Invalid position");
+  if (
+    ![step.x, step.y].every(Number.isFinite) ||
+    (drag && ![step.toX, step.toY].every(Number.isFinite))
+  )
+    throw Error("Invalid position");
   const point = {
     ...step,
     x: x + (step.x * w) / 1000,
     y: y + (step.y * h) / 1000,
   };
+  if (drag) {
+    point.toX = x + (step.toX * w) / 1000;
+    point.toY = y + (step.toY * h) / 1000;
+  }
   if (mark) {
     point.w = Math.min((step.w * w) / 1000, 1000 - point.x);
     point.h = Math.min((step.h * h) / 1000, 1000 - point.y);
   } else if (
     !inside(point.x, x, w, bounds?.width) ||
-    !inside(point.y, y, h, bounds?.height)
+    !inside(point.y, y, h, bounds?.height) ||
+    (drag &&
+      (!inside(point.toX, x, w, bounds?.width) ||
+        !inside(point.toY, y, h, bounds?.height)))
   ) {
     throw Error("Invalid position");
   }
@@ -196,8 +214,13 @@ class View {
     return { image, prompt, hint: box ? "" : hint };
   }
 
+  get maxZooms() {
+    const value = this.#client?.maxZooms;
+    return Number.isInteger(value) && value > 0 ? value : 3;
+  }
+
   get canZoom() {
-    return !this.region && !this.left && this.count < 3;
+    return !this.region && !this.left && this.count < this.maxZooms;
   }
 
   resolve(batch) {
@@ -264,4 +287,10 @@ class View {
   }
 }
 
-module.exports = { View, desktopTool, validRegion, zoomInstructions };
+module.exports = {
+  View,
+  desktopTool,
+  validRegion,
+  zoomInstructions,
+  translate,
+};

@@ -12,7 +12,18 @@ const {
   command,
   inspect,
   tooOld,
+  discoverAccounts,
+  createAccountId,
 } = require("../app/antigravity");
+const {
+  antigravityModels,
+  antigravityThoughtLevels,
+  antigravityEfforts,
+  defaultAntigravityEffort,
+  validAntigravityAccount,
+  validAntigravityEffort,
+} = require("../app/providers");
+const aiCatalog = require("../app/ai");
 const { trouble } = require("../app/trouble");
 const { endpoint } = require("../app/local-services");
 
@@ -452,12 +463,27 @@ test("Server open(), probe(), authenticate(), failure mapping, and inspect() han
     id: 2,
     error: { code: -32000, message: "Authentication required" },
   });
-  assert.deepEqual(await probe1, { signedIn: false, models: [] });
+  assert.deepEqual(await probe1, {
+    signedIn: false,
+    models: [],
+    efforts: [],
+    account: "antigravity-cli",
+  });
   assert.equal(Server.signInLost, true);
 
   // While signInLost is true, both probe(false) and probe(true) return signedIn: false, models: [].
-  assert.deepEqual(await server.probe(false), { signedIn: false, models: [] });
-  assert.deepEqual(await server.probe(true), { signedIn: false, models: [] });
+  assert.deepEqual(await server.probe(false), {
+    signedIn: false,
+    models: [],
+    efforts: [],
+    account: "antigravity-cli",
+  });
+  assert.deepEqual(await server.probe(true), {
+    signedIn: false,
+    models: [],
+    efforts: [],
+    account: "antigravity-cli",
+  });
 
   // authenticate() clears signInLost.
   const authReq = server.authenticate();
@@ -468,7 +494,7 @@ test("Server open(), probe(), authenticate(), failure mapping, and inspect() han
   assert.equal(await authReq, true);
   assert.equal(Server.signInLost, false);
 
-  // After authenticate(), probe(false) creates session, sorts models, and closes session.
+  // After authenticate(), probe(false) creates session, sorts models (Helium first), and closes session.
   const probeOk = server.probe(false);
   await tick();
   assert.equal(child.written[3].method, "session/new");
@@ -480,10 +506,19 @@ test("Server open(), probe(), authenticate(), failure mapping, and inspect() han
       configOptions: [
         {
           id: "model",
-          currentValue: "gemini-helium",
+          currentValue: "gemini-4-neon",
           options: [
             { value: "gemini-helium", name: "Gemini Helium" },
             { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+          ],
+        },
+        {
+          id: "thought_level",
+          currentValue: "medium",
+          options: [
+            { value: "low", name: "Low" },
+            { value: "medium", name: "Medium" },
+            { value: "high", name: "High" },
           ],
         },
       ],
@@ -494,10 +529,17 @@ test("Server open(), probe(), authenticate(), failure mapping, and inspect() han
   child.sendLine({ jsonrpc: "2.0", id: 5, result: {} });
   const okRes = await probeOk;
   assert.equal(okRes.signedIn, true);
+  assert.equal(okRes.account, "antigravity-cli");
   assert.deepEqual(
     okRes.models.map((m) => m.id),
-    ["gemini-4-neon", "gemini-helium"],
+    ["gemini-helium", "gemini-4-neon"],
   );
+  assert.equal(okRes.models[0].preferred, true);
+  assert.deepEqual(okRes.efforts, [
+    { id: "low", name: "Low", recommended: false },
+    { id: "medium", name: "Medium", recommended: true },
+    { id: "high", name: "High", recommended: false },
+  ]);
 
   // Failure mapping never leaks raw upstream text/URLs.
   const failCases = [
@@ -923,8 +965,8 @@ test("Antigravity runs full ask -> MCP desktop tool -> streaming updates -> done
 
   await bot.ask("Click the red button");
 
-  // Startup configured model, thought_level=low, mode=default, and eagerMcpServers.
-  assert.equal(selectedInfo.id, "gemini-4-neon");
+  // Startup configured model (Helium first), thought_level=medium, mode=default, and eagerMcpServers.
+  assert.equal(selectedInfo.id, "gemini-helium");
   const sessionNew = bot.server.requests.find(
     (r) => r.method === "session/new",
   );
@@ -936,8 +978,8 @@ test("Antigravity runs full ask -> MCP desktop tool -> streaming updates -> done
     .filter((r) => r.method === "session/set_config_option")
     .map((r) => [r.params.configId, r.params.value]);
   assert.deepEqual(configCalls, [
-    ["model", "gemini-4-neon"],
-    ["thought_level", "low"],
+    ["model", "gemini-helium"],
+    ["thought_level", "medium"],
     ["mode", "default"],
   ]);
 
@@ -1145,7 +1187,7 @@ test("Antigravity handles outdated CLI, auth errors, quota errors, set_model fal
     voiceBot.server.requests.some(
       (r) =>
         r.method === "session/set_model" &&
-        r.params.modelId === "gemini-4-neon",
+        r.params.modelId === "gemini-helium",
     ),
   );
   await voiceBot.ask(null, "data:audio/wav;base64,AA==");
@@ -1554,6 +1596,8 @@ test("Server.probe() respects signInLost and surfaces disconnects during session
     assert.deepEqual(await server.probe(false), {
       signedIn: false,
       models: [],
+      efforts: [],
+      account: "antigravity-cli",
     });
     assert.equal(child.written.length, 0);
     Server.signInLost = false;
@@ -2118,5 +2162,1005 @@ test("Server.close() deletes opensky.md immediately and retries tmpDir cleanup a
 
     await new Promise((r) => setTimeout(r, 120));
     assert.equal(fs.existsSync(tmpDir), false);
+  }
+});
+
+test("antigravityModels() and app/ai.js always recommend Gemini Helium first with Medium default effort", () => {
+  // app/ai.js catalog puts Gemini Helium first with recommended + defaultEffort metadata.
+  assert.equal(aiCatalog.antigravityModels[0].id, "gemini-helium");
+  assert.equal(aiCatalog.antigravityModels[0].name, "Gemini Helium");
+  assert.equal(aiCatalog.antigravityModels[0].recommended, true);
+  assert.equal(aiCatalog.antigravityModels[0].defaultEffort, "medium");
+  assert.deepEqual(
+    aiCatalog.antigravityModels.map((m) => m.id),
+    ["gemini-helium", "gemini-4-neon", "gemini-4-carbon"],
+  );
+  assert.equal(aiCatalog.defaultAntigravityEffort, "medium");
+  assert.deepEqual(aiCatalog.antigravityEfforts, [
+    { id: "low", name: "Low" },
+    { id: "medium", name: "Medium", recommended: true },
+    { id: "high", name: "High" },
+    { id: "xhigh", name: "Extra" },
+  ]);
+
+  // Even when ACP reports currentValue as gemini-4-neon, Gemini Helium is sorted first and preferred.
+  const fromConfig = antigravityModels({
+    configOptions: [
+      {
+        id: "model",
+        currentValue: "gemini-4-neon",
+        options: [
+          { value: "zeta-model", name: "Zeta" },
+          { value: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+          { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+          { value: "gemini-helium", name: "Gemini Helium" },
+          { value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(fromConfig, [
+    { id: "gemini-helium", name: "Gemini Helium", preferred: true },
+    { id: "gemini-4-neon", name: "Gemini 4 Neon", preferred: false },
+    { id: "gemini-4-carbon", name: "Gemini 4 Carbon", preferred: false },
+    { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", preferred: false },
+    { id: "zeta-model", name: "Zeta", preferred: false },
+  ]);
+
+  // Fallback models.availableModels also prefers gemini-helium when present.
+  const fromFallback = antigravityModels({
+    models: {
+      currentModelId: "gemini-4-neon-high",
+      availableModels: [
+        { modelId: "gemini-4-neon", name: "Gemini 4 Neon" },
+        { modelId: "gemini-helium", name: "Gemini Helium" },
+      ],
+    },
+  });
+  assert.deepEqual(fromFallback, [
+    { id: "gemini-helium", name: "Gemini Helium", preferred: true },
+    { id: "gemini-4-neon", name: "Gemini 4 Neon", preferred: false },
+  ]);
+});
+
+test("antigravityThoughtLevels() normalizes session options and falls back to low/medium/high/xhigh with medium recommended", () => {
+  assert.deepEqual(antigravityEfforts, ["low", "medium", "high", "xhigh"]);
+  assert.equal(defaultAntigravityEffort, "medium");
+
+  const fallback = [
+    { id: "low", name: "Low", recommended: false },
+    { id: "medium", name: "Medium", recommended: true },
+    { id: "high", name: "High", recommended: false },
+    { id: "xhigh", name: "Extra", recommended: false },
+  ];
+  assert.deepEqual(antigravityThoughtLevels(null), fallback);
+  assert.deepEqual(antigravityThoughtLevels({ configOptions: [] }), fallback);
+
+  const normalized = antigravityThoughtLevels({
+    configOptions: [
+      {
+        id: "thought_level",
+        currentValue: "high",
+        options: [
+          {
+            options: [
+              { value: "xhigh", name: "Extra High" },
+              { value: "invalid", name: "Ignore" },
+              { value: "low", name: "Low" },
+            ],
+          },
+          { value: "high", name: "High" },
+          { value: "medium", name: "Medium" },
+          { value: "low", name: "Duplicate Low" },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(normalized, [
+    { id: "low", name: "Low", recommended: false },
+    { id: "medium", name: "Medium", recommended: true },
+    { id: "high", name: "High", recommended: false },
+    { id: "xhigh", name: "Extra High", recommended: false },
+  ]);
+});
+
+test("validAntigravityAccount() and validAntigravityEffort() reject traversal, spaces, and shell metacharacters", () => {
+  for (const good of [
+    "",
+    "a",
+    "antigravity-cli",
+    "antigravity-acp",
+    "antigravity",
+    "antigravity-ide",
+    "opensky-ag-work-a1b2",
+    "Profile_01-test",
+    "a".repeat(48),
+  ]) {
+    assert.equal(validAntigravityAccount(good), true, good);
+  }
+  for (const bad of [
+    "../evil",
+    "..\\evil",
+    "a/b",
+    "a\\b",
+    "..",
+    ".hidden",
+    "-leading-dash",
+    "_leading-under",
+    "has space",
+    "semi;colon",
+    "pipe|char",
+    "quote'char",
+    "sub$(cmd)",
+    "a".repeat(49),
+    null,
+    undefined,
+    123,
+    {},
+  ]) {
+    assert.equal(validAntigravityAccount(bad), false, String(bad));
+  }
+
+  for (const good of ["low", "medium", "high", "xhigh"]) {
+    assert.equal(validAntigravityEffort(good), true, good);
+  }
+  for (const bad of ["", "auto", "max", "LOW", null, undefined, 2]) {
+    assert.equal(validAntigravityEffort(bad), false, String(bad));
+  }
+});
+
+test("discoverAccounts() lists ~/.gemini profile names without reading files inside them and createAccountId() builds safe slugs", () => {
+  const os = require("node:os");
+  const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "opensky-home-"));
+  const geminiDir = path.join(fakeHome, ".gemini");
+  fs.mkdirSync(geminiDir, { recursive: true });
+  for (const dir of [
+    "antigravity-cli",
+    "antigravity-acp",
+    "antigravity",
+    "antigravity-ide",
+    "opensky-ag-work-a1b2",
+    "opensky-ag-studio-edit-9f0c",
+    "unrelated-cache",
+  ]) {
+    fs.mkdirSync(path.join(geminiDir, dir), { recursive: true });
+    // Put a decoy secret file inside to verify discoverAccounts NEVER reads inside profile dirs.
+    fs.writeFileSync(
+      path.join(geminiDir, dir, "oauth_creds.json"),
+      '{"secret":"never-read"}',
+    );
+  }
+  fs.writeFileSync(path.join(geminiDir, "antigravity-cli.txt"), "not a dir");
+
+  try {
+    const readDirs = [];
+    const accounts = discoverAccounts({
+      home: fakeHome,
+      existsSyncFn: fs.existsSync,
+      readdirSyncFn: (dir, opts) => {
+        readDirs.push(dir);
+        return fs.readdirSync(dir, opts);
+      },
+      saved: [
+        { id: "opensky-ag-work-a1b2", label: "Work Studio" },
+        { id: "opensky-ag-client-3d4e", label: "Client Profile" },
+        { id: "../escape", label: "Evil" },
+        { id: "", label: "Blank" },
+        { id: "opensky-ag-work-a1b2", label: "Duplicate Ignored" },
+      ],
+    });
+
+    // Only ~/.gemini itself was listed — zero subdirectories were opened or read!
+    assert.deepEqual(readDirs, [geminiDir]);
+    assert.deepEqual(accounts, [
+      {
+        id: "antigravity-cli",
+        label: "Antigravity CLI (Default)",
+        discovered: true,
+      },
+      {
+        id: "antigravity-acp",
+        label: "Antigravity ACP (OpenBot)",
+        discovered: true,
+      },
+      { id: "antigravity", label: "Antigravity App", discovered: true },
+      { id: "antigravity-ide", label: "Antigravity IDE", discovered: true },
+      {
+        id: "opensky-ag-studio-edit-9f0c",
+        label: "Studio Edit",
+        discovered: true,
+      },
+      {
+        id: "opensky-ag-work-a1b2",
+        label: "Work Studio",
+        discovered: true,
+      },
+      {
+        id: "opensky-ag-client-3d4e",
+        label: "Client Profile",
+        discovered: false,
+      },
+    ]);
+  } finally {
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+  }
+
+  for (const label of [
+    "Work Account",
+    "Estúdio Vídeo #1!",
+    "../etc/passwd",
+    "",
+    "!!!",
+    "a".repeat(120),
+  ]) {
+    const id = createAccountId(label);
+    assert.match(id, /^opensky-ag-[a-z0-9][a-z0-9-]{0,31}-[0-9a-f]{4}$/);
+    assert.equal(validAntigravityAccount(id), true, id);
+  }
+});
+
+test("Server passes --app-data-dir, isolates signInLost per account, rejects invalid appDataDir, and supports logout()", async (t) => {
+  Server.signInLostByAccount.clear();
+  t.after(() => {
+    Server.signInLostByAccount.clear();
+  });
+
+  // Rejects path traversal / invalid appDataDir before spawning anything.
+  let spawnCalled = false;
+  assert.throws(
+    () =>
+      new Server({
+        appDataDir: "../evil",
+        commandFn: () => ["/fake/agy", []],
+        spawnFn: () => {
+          spawnCalled = true;
+          return fakeChild();
+        },
+      }),
+    { message: "That setting couldn’t be changed." },
+  );
+  assert.equal(spawnCalled, false);
+
+  // Account A spawns with --app-data-dir opensky-ag-work-a1b2.
+  const childA = fakeChild();
+  let argsA;
+  const serverA = new Server({
+    isolate: true,
+    appDataDir: "opensky-ag-work-a1b2",
+    commandFn: () => ["/fake/agy", []],
+    spawnFn: (_, args) => {
+      argsA = args;
+      return childA;
+    },
+  });
+  t.after(() => serverA.close());
+  assert.deepEqual(argsA, [
+    "acp",
+    "--app-data-dir",
+    "opensky-ag-work-a1b2",
+    "--agent",
+    "opensky",
+    "--include-default-customizations=false",
+    "--disable-telemetry",
+  ]);
+
+  // Account B spawns with --app-data-dir antigravity-acp.
+  const childB = fakeChild();
+  const serverB = new Server({
+    isolate: false,
+    appDataDir: "antigravity-acp",
+    commandFn: () => ["/fake/agy", []],
+    spawnFn: () => childB,
+  });
+  t.after(() => serverB.close());
+
+  serverA.opened = true;
+  serverB.opened = true;
+
+  // -32000 on Account A marks ONLY Account A signed out; Account B and default stay unaffected.
+  const probeA = serverA.probe();
+  await tick();
+  childA.sendLine({
+    jsonrpc: "2.0",
+    id: 1,
+    error: { code: -32000, message: "Authentication required" },
+  });
+  assert.deepEqual(await probeA, {
+    signedIn: false,
+    models: [],
+    efforts: [],
+    account: "opensky-ag-work-a1b2",
+  });
+  assert.equal(Server.isSignInLost("opensky-ag-work-a1b2"), true);
+  assert.equal(Server.isSignInLost("antigravity-acp"), false);
+  assert.equal(Server.signInLost, false);
+
+  // Account B probes normally and returns efforts + account.
+  const probeB = serverB.probe();
+  await tick();
+  childB.sendLine({
+    jsonrpc: "2.0",
+    id: 1,
+    result: {
+      sessionId: "s-b",
+      configOptions: [
+        {
+          id: "model",
+          currentValue: "gemini-4-neon",
+          options: [
+            { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+            { value: "gemini-helium", name: "Gemini Helium" },
+          ],
+        },
+        {
+          id: "thought_level",
+          currentValue: "medium",
+          options: [
+            { value: "low", name: "Low" },
+            { value: "medium", name: "Medium" },
+            { value: "high", name: "High" },
+            { value: "xhigh", name: "Extra" },
+          ],
+        },
+      ],
+    },
+  });
+  await tick();
+  childB.sendLine({ jsonrpc: "2.0", id: 2, result: {} });
+  const resB = await probeB;
+  assert.equal(resB.signedIn, true);
+  assert.equal(resB.account, "antigravity-acp");
+  assert.equal(resB.models[0].id, "gemini-helium");
+  assert.equal(resB.efforts.length, 4);
+
+  // logout(): unsupported returns { supported: false, loggedOut: false } without error.
+  serverB.capabilities = {};
+  assert.deepEqual(await serverB.logout(), {
+    supported: false,
+    loggedOut: false,
+  });
+  assert.equal(Server.isSignInLost("antigravity-acp"), false);
+
+  // logout(): supported sends auth/logout and marks ONLY Account B signed out.
+  serverB.capabilities = { auth: { logout: true } };
+  const loggingOut = serverB.logout();
+  await tick();
+  assert.equal(childB.written.at(-1).method, "auth/logout");
+  childB.sendLine({ jsonrpc: "2.0", id: 3, result: {} });
+  assert.deepEqual(await loggingOut, { supported: true, loggedOut: true });
+  assert.equal(Server.isSignInLost("antigravity-acp"), true);
+  assert.equal(Server.signInLost, false);
+});
+
+test("Antigravity applies thought_level with xhigh->high->medium fallback, forwards account, sets maxZooms=6, and switches live via setRuntimeOverride/clearRuntimeOverride", async (t) => {
+  // 1. xhigh falls back gracefully to high -> medium without crashing, and account is forwarded.
+  {
+    const bot = new Antigravity(
+      null,
+      {
+        model: "gemini-4-neon",
+        effort: "xhigh",
+        account: "opensky-ag-work-a1b2",
+        arm() {},
+        cancel() {},
+        status() {},
+        done() {},
+        error: assert.fail,
+        frame: async () => screenshot("blue"),
+        act: async () => {},
+      },
+      class extends FakeTransport {
+        async request(method, params) {
+          if (method === "session/new") {
+            return {
+              sessionId: "sess-1",
+              configOptions: [
+                {
+                  id: "model",
+                  currentValue: "gemini-4-neon",
+                  options: [
+                    { value: "gemini-helium", name: "Gemini Helium" },
+                    { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+                  ],
+                },
+                {
+                  id: "thought_level",
+                  currentValue: "medium",
+                  options: [
+                    { value: "low", name: "Low" },
+                    { value: "medium", name: "Medium" },
+                    { value: "high", name: "High" },
+                  ],
+                },
+                { id: "mode", currentValue: "default", options: [] },
+              ],
+            };
+          }
+          if (
+            method === "session/set_config_option" &&
+            params.configId === "thought_level" &&
+            params.value === "high"
+          ) {
+            this.requests.push({ method, params });
+            throw Error("high unsupported on this model");
+          }
+          return super.request(method, params);
+        }
+      },
+    );
+    t.after(() => bot.close());
+    await bot.ready;
+
+    assert.equal(bot.maxZooms, 6);
+    assert.equal(bot.server.options.appDataDir, "opensky-ag-work-a1b2");
+    assert.equal(bot.activeModel, "gemini-4-neon");
+    assert.equal(bot.activeEffort, "medium");
+
+    const thoughtCalls = bot.server.requests
+      .filter(
+        (r) =>
+          r.method === "session/set_config_option" &&
+          r.params.configId === "thought_level",
+      )
+      .map((r) => r.params.value);
+    // xhigh wasn't offered -> tried high (rejected) -> fell back cleanly to medium.
+    assert.deepEqual(thoughtCalls, ["high", "medium"]);
+  }
+
+  // 2. Live setRuntimeOverride() switches to gemini-helium + low, and clearRuntimeOverride() restores gemini-4-neon + high.
+  {
+    const bot = new Antigravity(
+      null,
+      {
+        model: "gemini-4-neon",
+        effort: "high",
+        arm() {},
+        cancel() {},
+        status() {},
+        done() {},
+        error: assert.fail,
+        frame: async () => screenshot("blue"),
+        act: async () => {},
+      },
+      class extends FakeTransport {
+        async request(method, params) {
+          if (method === "session/new") {
+            return {
+              sessionId: "sess-1",
+              configOptions: [
+                {
+                  id: "model",
+                  currentValue: "gemini-4-neon",
+                  options: [
+                    { value: "gemini-helium", name: "Gemini Helium" },
+                    { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+                  ],
+                },
+                {
+                  id: "thought_level",
+                  currentValue: "medium",
+                  options: [
+                    { value: "low", name: "Low" },
+                    { value: "medium", name: "Medium" },
+                    { value: "high", name: "High" },
+                    { value: "xhigh", name: "Extra" },
+                  ],
+                },
+                { id: "mode", currentValue: "default", options: [] },
+              ],
+            };
+          }
+          return super.request(method, params);
+        }
+      },
+    );
+    t.after(() => bot.close());
+    await bot.ready;
+    assert.equal(bot.activeModel, "gemini-4-neon");
+    assert.equal(bot.activeEffort, "high");
+
+    const beforeOverride = bot.server.requests.length;
+    const applied = await bot.setRuntimeOverride({
+      model: "gemini-helium",
+      effort: "low",
+      extraInstructions: "LoL Coach mode active.",
+      readOnly: true,
+    });
+    assert.deepEqual(applied, {
+      model: "gemini-helium",
+      effort: "low",
+      readOnly: true,
+    });
+    const overrideCalls = bot.server.requests
+      .slice(beforeOverride)
+      .filter((r) => r.method === "session/set_config_option")
+      .map((r) => [r.params.configId, r.params.value]);
+    assert.deepEqual(overrideCalls, [
+      ["model", "gemini-helium"],
+      ["thought_level", "low"],
+    ]);
+
+    const beforeClear = bot.server.requests.length;
+    const restored = await bot.clearRuntimeOverride();
+    assert.deepEqual(restored, {
+      model: "gemini-4-neon",
+      effort: "high",
+      readOnly: false,
+    });
+    const restoreCalls = bot.server.requests
+      .slice(beforeClear)
+      .filter((r) => r.method === "session/set_config_option")
+      .map((r) => [r.params.configId, r.params.value]);
+    assert.deepEqual(restoreCalls, [
+      ["model", "gemini-4-neon"],
+      ["thought_level", "high"],
+    ]);
+  }
+});
+
+test("Antigravity prepends dynamic contextProvider, blocks input in readOnly override, and supports read-only coachLook()", async (t) => {
+  const blue = screenshot("blue");
+  const statuses = [];
+  const replies = [];
+  const acts = [];
+  const prompts = [];
+  let inFlightGate = null;
+  let inFlightStarted = null;
+
+  class CoachTransport extends FakeTransport {
+    async request(method, params) {
+      if (method === "session/new") {
+        return {
+          sessionId: "sess-1",
+          configOptions: [
+            {
+              id: "model",
+              currentValue: "gemini-4-neon",
+              options: [
+                { value: "gemini-helium", name: "Gemini Helium" },
+                { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+              ],
+            },
+            {
+              id: "thought_level",
+              currentValue: "medium",
+              options: [
+                { value: "low", name: "Low" },
+                { value: "medium", name: "Medium" },
+                { value: "high", name: "High" },
+              ],
+            },
+            { id: "mode", currentValue: "default", options: [] },
+          ],
+        };
+      }
+      if (method === "session/prompt") {
+        this.requests.push({ method, params });
+        prompts.push(params.prompt);
+        if (inFlightGate) {
+          inFlightStarted.resolve();
+          await inFlightGate.promise;
+        }
+        // Verify permission + MCP desktop tool are both blocked when readOnly is active!
+        if (params.prompt[1]?.text?.includes("TRY_CLICK")) {
+          this.onPermission({
+            id: 901,
+            method: "session/request_permission",
+            params: {
+              sessionId: "sess-1",
+              toolCall: { name: "mcp_opensky_desktop_desktop" },
+              options: [
+                { optionId: "allow-once", kind: "allow_once" },
+                { optionId: "reject-once", kind: "reject_once" },
+              ],
+            },
+          });
+          const mcpRes = await callMcpDesktop(this.options.mcpConfig, 501, [
+            { action: "click", x: 100, y: 100, effect: "none" },
+          ]);
+          assert.equal(mcpRes.result.isError, true);
+          assert.match(mcpRes.result.content[0].text, /Read only/i);
+        }
+        this.onEvent({
+          method: "session/update",
+          params: {
+            sessionId: "sess-1",
+            update: {
+              sessionUpdate: "agent_message_chunk",
+              content: { type: "text", text: "Ward river bush now." },
+            },
+          },
+        });
+        await tick();
+        return { stopReason: "end_turn" };
+      }
+      return super.request(method, params);
+    }
+  }
+
+  const bot = new Antigravity(
+    null,
+    {
+      model: "gemini-4-neon",
+      effort: "high",
+      contextProvider: async () => "Active app: Adobe Premiere Pro",
+      arm() {},
+      cancel() {},
+      status: (s) => statuses.push(s),
+      done: (r) => replies.push(r),
+      error: assert.fail,
+      observe: async () => "Timeline visible",
+      frame: async () => blue,
+      act: async (steps) => {
+        acts.push(steps);
+        return "Acted";
+      },
+    },
+    CoachTransport,
+  );
+  t.after(() => bot.close());
+  await bot.ready;
+
+  // 1. Normal ask() prepends contextProvider output cleanly.
+  await bot.ask("Trim the clip");
+  assert.equal(
+    prompts[0][1].text,
+    "Active app: Adobe Premiere Pro\nTimeline visible\nTrim the clip",
+  );
+  assert.deepEqual(replies, ["Ward river bush now."]);
+
+  // 2. coachLook() switches to gemini-helium + low, blocks all clicks, does not pollute status/done, and restores gemini-4-neon + high.
+  statuses.length = 0;
+  replies.length = 0;
+  const beforeCoach = bot.server.requests.length;
+  const callout = await bot.coachLook({
+    prompt: "TRY_CLICK Check minimap",
+    image: blue,
+  });
+  assert.equal(callout, "Ward river bush now.");
+  assert.deepEqual(acts, []);
+  assert.deepEqual(statuses, []);
+  assert.deepEqual(replies, []);
+  assert.deepEqual(bot.server.replies.at(-1), {
+    id: 901,
+    result: { outcome: { outcome: "selected", optionId: "reject-once" } },
+  });
+  // Verify model/effort switched to helium+low and restored to neon+high afterwards.
+  const coachConfigCalls = bot.server.requests
+    .slice(beforeCoach)
+    .filter((r) => r.method === "session/set_config_option")
+    .map((r) => [r.params.configId, r.params.value]);
+  assert.deepEqual(coachConfigCalls, [
+    ["model", "gemini-helium"],
+    ["thought_level", "low"],
+    ["model", "gemini-4-neon"],
+    ["thought_level", "high"],
+  ]);
+  assert.equal(bot.activeModel, "gemini-4-neon");
+  assert.equal(bot.activeEffort, "high");
+
+  // 3. coachLook() skips cleanly when a normal ask() is already in flight, and deferred setRuntimeOverride applies after prompt settles.
+  inFlightGate = Promise.withResolvers();
+  inFlightStarted = Promise.withResolvers();
+  const asking = bot.ask("Long turn");
+  await inFlightStarted.promise;
+  assert.equal(await bot.coachLook({ prompt: "Should skip", image: blue }), "");
+  const deferred = await bot.setRuntimeOverride({
+    model: "gemini-helium",
+    effort: "low",
+    readOnly: true,
+  });
+  assert.equal(deferred.deferred, true);
+  inFlightGate.resolve();
+  inFlightGate = null;
+  await asking;
+  await tick();
+  await bot.configQueue;
+  assert.equal(bot.activeModel, "gemini-helium");
+  assert.equal(bot.activeEffort, "low");
+});
+
+test("M5 hardening: coachLook() finally defers restore while ask() is in frame(), effectiveModel() ignores unavailable override, and ask() reconciles interrupted coachLook() config mutation", async (t) => {
+  const blue = screenshot("blue");
+
+  // 1. coachLook() finally checks activeAskGen === null so it never races ask() during await frame().
+  {
+    const coachPromptStarted = Promise.withResolvers();
+    const coachPromptGate = Promise.withResolvers();
+    const askFrameStarted = Promise.withResolvers();
+    const askFrameGate = Promise.withResolvers();
+    let promptSeenConfig = null;
+    let promptCount = 0;
+
+    class RaceTransport extends FakeTransport {
+      async request(method, params) {
+        if (method === "session/new") {
+          return {
+            sessionId: "sess-1",
+            configOptions: [
+              {
+                id: "model",
+                currentValue: "gemini-4-neon",
+                options: [
+                  { value: "gemini-helium", name: "Gemini Helium" },
+                  { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+                ],
+              },
+              {
+                id: "thought_level",
+                currentValue: "high",
+                options: [
+                  { value: "low", name: "Low" },
+                  { value: "medium", name: "Medium" },
+                  { value: "high", name: "High" },
+                ],
+              },
+              { id: "mode", currentValue: "default", options: [] },
+            ],
+          };
+        }
+        if (method === "session/prompt") {
+          this.requests.push({ method, params });
+          promptCount++;
+          if (promptCount === 1) {
+            coachPromptStarted.resolve();
+            return coachPromptGate.promise;
+          }
+          promptSeenConfig = {
+            model: bot.activeModel,
+            effort: bot.activeEffort,
+          };
+          return { stopReason: "end_turn" };
+        }
+        return super.request(method, params);
+      }
+    }
+
+    const bot = new Antigravity(
+      null,
+      {
+        model: "gemini-4-neon",
+        effort: "high",
+        arm() {},
+        cancel() {},
+        status() {},
+        done() {},
+        error: assert.fail,
+        frame: async () => {
+          askFrameStarted.resolve();
+          await askFrameGate.promise;
+          return blue;
+        },
+        act: async () => {},
+      },
+      RaceTransport,
+    );
+    t.after(() => {
+      coachPromptGate.resolve({ stopReason: "cancelled" });
+      askFrameGate.resolve();
+      bot.close();
+    });
+    await bot.ready;
+
+    const coachRun = bot.coachLook({ prompt: "Check dragon", image: blue });
+    await coachPromptStarted.promise;
+    assert.equal(bot.activeModel, "gemini-helium");
+    assert.equal(bot.activeEffort, "low");
+
+    const beforeAsk = bot.server.requests.length;
+    const askRun = bot.ask("Click settings");
+    await askFrameStarted.promise;
+
+    // Resolve the cancelled coach prompt while ask() is STILL inside await frame():
+    // bot.current === null, bot.inflightPrompt === null, bot.activeAskGen !== null.
+    coachPromptGate.resolve({ stopReason: "cancelled" });
+    assert.equal(await coachRun, "");
+    await tick();
+    assert.equal(bot.current, null);
+    assert.equal(bot.inflightPrompt, null);
+    assert.notEqual(bot.activeAskGen, null);
+    assert.equal(bot.pendingConfigSync, true);
+
+    // coachLook() finally MUST NOT have fired session/set_config_option during ask()'s frame().
+    const duringFrame = bot.server.requests
+      .slice(beforeAsk)
+      .filter((r) => r.method === "session/set_config_option");
+    assert.deepEqual(duringFrame, []);
+
+    // Release frame(): ask() reconciles back to gemini-4-neon + high BEFORE session/prompt.
+    askFrameGate.resolve();
+    await askRun;
+    assert.deepEqual(promptSeenConfig, {
+      model: "gemini-4-neon",
+      effort: "high",
+    });
+    assert.equal(bot.activeModel, "gemini-4-neon");
+    assert.equal(bot.activeEffort, "high");
+  }
+
+  // 2. effectiveModel() ignores unavailable runtimeOverride.model so syncRuntimeConfig() is not called redundantly.
+  {
+    class NoHeliumTransport extends FakeTransport {
+      async request(method, params) {
+        if (method === "session/new") {
+          return {
+            sessionId: "sess-1",
+            configOptions: [
+              {
+                id: "model",
+                currentValue: "gemini-4-neon",
+                options: [{ value: "gemini-4-neon", name: "Gemini 4 Neon" }],
+              },
+              {
+                id: "thought_level",
+                currentValue: "high",
+                options: [
+                  { value: "low", name: "Low" },
+                  { value: "medium", name: "Medium" },
+                  { value: "high", name: "High" },
+                ],
+              },
+              { id: "mode", currentValue: "default", options: [] },
+            ],
+          };
+        }
+        if (method === "session/prompt") {
+          this.requests.push({ method, params });
+          return { stopReason: "end_turn" };
+        }
+        return super.request(method, params);
+      }
+    }
+
+    const bot = new Antigravity(
+      null,
+      {
+        model: "gemini-4-neon",
+        effort: "high",
+        arm() {},
+        cancel() {},
+        status() {},
+        done() {},
+        error: assert.fail,
+        frame: async () => blue,
+        act: async () => {},
+      },
+      NoHeliumTransport,
+    );
+    t.after(() => bot.close());
+    await bot.ready;
+
+    await bot.setRuntimeOverride({
+      model: "gemini-helium",
+      effort: "low",
+      readOnly: true,
+    });
+    assert.equal(bot.activeModel, "gemini-4-neon");
+    assert.equal(bot.effectiveModel(), "gemini-4-neon");
+    assert.equal(bot.activeEffort, "low");
+
+    let syncCalls = 0;
+    const origSync = bot.syncRuntimeConfig.bind(bot);
+    bot.syncRuntimeConfig = (...args) => {
+      syncCalls++;
+      return origSync(...args);
+    };
+    const beforeTurns = bot.server.requests.length;
+
+    await bot.ask("Build advice");
+    await bot.coachLook({ prompt: "Minimap check", image: blue });
+
+    assert.equal(syncCalls, 0);
+    const extraConfigCalls = bot.server.requests
+      .slice(beforeTurns)
+      .filter((r) => r.method === "session/set_config_option");
+    assert.deepEqual(extraConfigCalls, []);
+
+    // Before availableModels is populated, effectiveModel() still returns runtimeOverride.model.
+    bot.availableModels = [];
+    assert.equal(bot.effectiveModel(), "gemini-helium");
+  }
+
+  // 3. ask() waits for and reconciles a queued config mutation from a coachLook() interrupted mid-syncRuntimeConfig.
+  {
+    const switchStarted = Promise.withResolvers();
+    const switchGate = Promise.withResolvers();
+    let promptSeenConfig = null;
+    let promptSentBeforeSwitchReleased = false;
+    let switchReleased = false;
+
+    class MidSwitchTransport extends FakeTransport {
+      async request(method, params) {
+        if (method === "session/new") {
+          return {
+            sessionId: "sess-1",
+            configOptions: [
+              {
+                id: "model",
+                currentValue: "gemini-4-neon",
+                options: [
+                  { value: "gemini-helium", name: "Gemini Helium" },
+                  { value: "gemini-4-neon", name: "Gemini 4 Neon" },
+                ],
+              },
+              {
+                id: "thought_level",
+                currentValue: "high",
+                options: [
+                  { value: "low", name: "Low" },
+                  { value: "medium", name: "Medium" },
+                  { value: "high", name: "High" },
+                ],
+              },
+              { id: "mode", currentValue: "default", options: [] },
+            ],
+          };
+        }
+        if (
+          method === "session/set_config_option" &&
+          params.configId === "model" &&
+          params.value === "gemini-helium"
+        ) {
+          this.requests.push({ method, params });
+          switchStarted.resolve();
+          await switchGate.promise;
+          return {};
+        }
+        if (method === "session/prompt") {
+          if (!switchReleased) promptSentBeforeSwitchReleased = true;
+          this.requests.push({ method, params });
+          promptSeenConfig = {
+            model: bot.activeModel,
+            effort: bot.activeEffort,
+          };
+          return { stopReason: "end_turn" };
+        }
+        return super.request(method, params);
+      }
+    }
+
+    const bot = new Antigravity(
+      null,
+      {
+        model: "gemini-4-neon",
+        effort: "high",
+        arm() {},
+        cancel() {},
+        status() {},
+        done() {},
+        error: assert.fail,
+        frame: async () => blue,
+        act: async () => {},
+      },
+      MidSwitchTransport,
+    );
+    t.after(() => {
+      switchGate.resolve();
+      bot.close();
+    });
+    await bot.ready;
+
+    // Start coachLook() and pause right inside its model=gemini-helium switch.
+    const coachRun = bot.coachLook({ prompt: "Check wave", image: blue });
+    await switchStarted.promise;
+
+    // User triggers ask() while coachLook()'s config switch is still in flight on configQueue.
+    const askRun = bot.ask("Edit timeline");
+    await tick();
+    assert.equal(promptSentBeforeSwitchReleased, false);
+
+    // Release coachLook()'s switch; ask() must wait for it, reconcile back to neon+high, then run prompt.
+    switchReleased = true;
+    switchGate.resolve();
+    assert.equal(await coachRun, "");
+    await askRun;
+
+    assert.equal(promptSentBeforeSwitchReleased, false);
+    assert.deepEqual(promptSeenConfig, {
+      model: "gemini-4-neon",
+      effort: "high",
+    });
+    assert.equal(bot.activeModel, "gemini-4-neon");
+    assert.equal(bot.activeEffort, "high");
   }
 });

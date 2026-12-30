@@ -29,6 +29,17 @@ const languageName = (id) => {
   const entry = prefs.languages.find((l) => l.id === id);
   return entry?.native || entry?.label || tr("Automatic");
 };
+const antigravityAccountName = (id) => {
+  const list = Array.isArray(prefs.antigravityAccounts)
+    ? prefs.antigravityAccounts
+    : [];
+  const entry =
+    (id && list.find((a) => a.id === id)) || (!id && list[0]) || null;
+  return entry?.label || id || tr("Default");
+};
+let adobeInfo = null;
+let adobeInstalling = false;
+let adobeNotice = "";
 const askNames = {
   matters: "Moving, sending, buying, deleting",
   all: "Every click and keystroke",
@@ -309,6 +320,23 @@ const pages = {
         browsable.includes(prefs.provider) ||
         ["custom", "ollama"].includes(prefs.provider)) &&
         section("models", tr("More models"), ""),
+      antigravity &&
+        section(
+          "antigravityAccounts",
+          tr("Antigravity account"),
+          antigravityAccountName(prefs.antigravityAccount),
+        ),
+      antigravity &&
+        row(
+          tr("Thinking effort"),
+          tr("Helium · Medium is recommended"),
+          segments(
+            tr("Thinking effort"),
+            antigravityEfforts.map((e) => [e.id, tr(e.name)]),
+            prefs.antigravityEffort || defaultAntigravityEffort,
+            attempt((value) => set("antigravityEffort", value)),
+          ),
+        ),
       chat &&
         row(
           tr("Speed"),
@@ -372,6 +400,10 @@ const pages = {
                       value: m.id,
                       title: label,
                       detail: label === m.id ? "" : m.id,
+                      badge:
+                        prefs.provider === "antigravity" &&
+                        m.id === "gemini-helium" &&
+                        tr("Recommended"),
                     };
                   }),
                   prefs.model,
@@ -394,6 +426,125 @@ const pages = {
       (error) => list.replaceChildren(tip(tr(reason(error)), "warn")),
     );
     return [find, list];
+  },
+  antigravityAccounts() {
+    const visit = navigation;
+    const listBox = h("div");
+    const feedback = h("div");
+    let accounts = Array.isArray(prefs.antigravityAccounts)
+      ? prefs.antigravityAccounts.slice()
+      : [];
+    let active = prefs.antigravityAccount || accounts[0]?.id || "";
+    let busyAction = false;
+    const nameInput = h("input.field", {
+      type: "text",
+      placeholder: tr("Account name (for example, Work)"),
+      "aria-label": tr("Account name"),
+      maxlength: 48,
+      autocomplete: "off",
+      spellcheck: "false",
+      dir: "auto",
+    });
+    const renderList = () => {
+      listBox.replaceChildren(
+        accounts.length
+          ? choices(
+              tr("Antigravity account"),
+              accounts.map((a) => ({
+                value: a.id,
+                title: a.label || a.id,
+                detail: a.label && a.label !== a.id ? a.id : "",
+              })),
+              active,
+              attempt(async (id) => {
+                active = id;
+                await set("antigravityAccount", id);
+              }),
+            )
+          : tip(tr("Choose which Antigravity account to use")),
+      );
+    };
+    const refreshSettings = () =>
+      sky
+        .invoke("settings")
+        .then((saved) => {
+          if (saved) applyPrefs(saved);
+        })
+        .catch(() => {});
+    const switchBtn = btn(
+      "sec",
+      tr("Switch / Sign in"),
+      quietly(async () => {
+        if (busyAction) return;
+        busyAction = true;
+        switchBtn.disabled = addBtn.disabled = true;
+        feedback.replaceChildren(tip(tr("Waiting for you")));
+        try {
+          const res = await sky.invoke("antigravityAccount", true, active);
+          if (visit !== navigation) return;
+          if (res?.ok === false)
+            throw Error(res.error || "Antigravity request failed.");
+          if (Array.isArray(res?.accounts)) accounts = res.accounts.slice();
+          if (typeof res?.account === "string") active = res.account;
+          renderList();
+          feedback.replaceChildren(tip(tr("Signed in with Antigravity"), "ok"));
+          await refreshSettings();
+        } finally {
+          busyAction = false;
+          if (visit === navigation)
+            switchBtn.disabled = addBtn.disabled = false;
+        }
+      }),
+    );
+    const addBtn = btn(
+      "pri",
+      tr("Add account"),
+      quietly(async () => {
+        if (busyAction) return;
+        const label = nameInput.value.trim();
+        if (!label) {
+          feedback.replaceChildren(
+            tip(tr("Enter a name for the new account."), "warn"),
+          );
+          nameInput.focus?.();
+          return;
+        }
+        busyAction = true;
+        switchBtn.disabled = addBtn.disabled = true;
+        feedback.replaceChildren(tip(tr("Waiting for you")));
+        try {
+          const res = await sky.invoke("addAntigravityAccount", label);
+          if (visit !== navigation) return;
+          nameInput.value = "";
+          if (Array.isArray(res?.accounts)) accounts = res.accounts.slice();
+          if (typeof res?.account === "string") active = res.account;
+          renderList();
+          feedback.replaceChildren(tip(tr("Signed in with Antigravity"), "ok"));
+          await refreshSettings();
+        } finally {
+          busyAction = false;
+          if (visit === navigation)
+            switchBtn.disabled = addBtn.disabled = false;
+        }
+      }),
+    );
+    renderList();
+    Promise.resolve(sky.invoke("antigravityAccounts"))
+      .then((res) => {
+        if (visit !== navigation || !res) return;
+        if (Array.isArray(res.accounts)) accounts = res.accounts.slice();
+        if (typeof res.active === "string" && res.active) active = res.active;
+        else if (!active && accounts.length) active = accounts[0].id;
+        renderList();
+      })
+      .catch(() => {});
+    return [
+      listBox,
+      h(".lab", null, tr("Add account")),
+      nameInput,
+      feedback,
+      two(switchBtn, addBtn),
+    ];
   },
   switch() {
     const setup = (step) => () => sky.invoke("openSetup", step).catch(fail);
@@ -626,6 +777,23 @@ const pages = {
         tr("Instructions"),
         tr("How Opensky should work with you"),
       ),
+      section(
+        "creative",
+        tr("Creative apps"),
+        tr("After Effects and Premiere Pro"),
+      ),
+      toggles(
+        tr("League of Legends coach"),
+        tr(
+          "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.",
+        ),
+        Boolean(prefs.lolCoach),
+        attempt((on) =>
+          sky
+            .invoke("setLolCoach", on)
+            .then((saved) => saved && applyPrefs(saved)),
+        ),
+      ),
       prefs.screens?.length > 0 &&
         h(".lab", null, tr("Screen to share until you quit")),
       prefs.screens?.length > 0 &&
@@ -751,6 +919,117 @@ const pages = {
       ),
     ];
   },
+  creative() {
+    const visit = navigation;
+    const statusBox = h("div");
+    const renderStatus = () => {
+      const info = adobeInfo;
+      const ae = info?.aftereffects || {};
+      const pr = info?.premiere || {};
+      const cep = info?.cep || {};
+      const connected = info?.connected || {};
+      const aeLive = Boolean(ae.connected || connected.aftereffects?.connected);
+      const prLive = Boolean(pr.connected || connected.premiere?.connected);
+      const aeRight = !info
+        ? tr("Checking…")
+        : aeLive
+          ? tr("Live Bridge Connected")
+          : ae.installed
+            ? tr("CLI Ready")
+            : tr("Not installed");
+      const aeState = !info ? "" : aeLive || ae.installed ? "ok" : "";
+      const prRight = !info
+        ? tr("Checking…")
+        : prLive
+          ? tr("Live Bridge Connected")
+          : pr.installed
+            ? tr("Panel Needed")
+            : tr("Not installed");
+      const prState = !info ? "" : prLive ? "ok" : pr.installed ? "no" : "";
+      const cepRight = !info
+        ? tr("Checking…")
+        : cep.installed && cep.upToDate !== false
+          ? tr("Installed")
+          : cep.installed
+            ? tr("Update available")
+            : tr("Not installed");
+      const cepState = !info
+        ? ""
+        : cep.installed && cep.upToDate !== false
+          ? "ok"
+          : "no";
+      const installBtn = btn(
+        "sec",
+        tr(
+          adobeInstalling
+            ? "Installing…"
+            : cep.installed
+              ? "Reinstall Adobe Bridge"
+              : "Install Adobe Bridge",
+        ),
+        quietly(async () => {
+          if (adobeInstalling) return;
+          adobeInstalling = true;
+          adobeNotice = "";
+          renderStatus();
+          try {
+            const res = await sky.invoke("installAdobeBridge");
+            if (visit !== navigation) return;
+            adobeNotice =
+              res?.restartHint ||
+              tr("Restart After Effects or Premiere Pro to load the panel.");
+            const latest = await sky.invoke("adobeStatus").catch(() => null);
+            if (visit === navigation && latest) adobeInfo = latest;
+          } finally {
+            adobeInstalling = false;
+            if (visit === navigation) renderStatus();
+          }
+        }),
+      );
+      installBtn.disabled = adobeInstalling;
+      statusBox.replaceChildren(
+        ...[
+          row(
+            "After Effects",
+            ae.version ? tr("Version {version}", { version: ae.version }) : "",
+            aeRight,
+            aeState,
+          ),
+          row(
+            "Premiere Pro",
+            pr.version ? tr("Version {version}", { version: pr.version }) : "",
+            prRight,
+            prState,
+          ),
+          row(tr("Adobe Bridge (CEP)"), "", cepRight, cepState),
+          adobeNotice && tip(adobeNotice, "ok"),
+          two(installBtn),
+        ].filter(Boolean),
+      );
+    };
+    renderStatus();
+    Promise.resolve(sky.invoke("adobeStatus"))
+      .then((latest) => {
+        if (visit !== navigation || !latest) return;
+        adobeInfo = latest;
+        renderStatus();
+      })
+      .catch(() => {});
+    return [
+      statusBox,
+      h(".lab", null, tr("Adobe scripts")),
+      segments(
+        tr("Adobe scripts"),
+        [
+          ["ask", tr("Ask every time")],
+          ["undoable", tr("Allow undoable edits")],
+        ],
+        prefs.adobeScriptsMode || "ask",
+        attempt((value) => set("adobeScriptsMode", value)),
+      ),
+      tip(tr("Still asks before high-risk, file, delete, or render scripts.")),
+    ];
+  },
   updates() {
     return [
       row("Opensky " + prefs.version, prefs.updateProgress, ""),
@@ -774,6 +1053,7 @@ const pages = {
 const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
+  antigravityAccounts: ["Antigravity account", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
@@ -784,6 +1064,7 @@ const titles = {
   more: ["More", "main"],
   commands: ["What you can say", "more"],
   instructions: ["Instructions", "more"],
+  creative: ["Creative apps", "more"],
   updates: ["Updates", "more"],
 };
 
@@ -1034,7 +1315,7 @@ function nearest(buttons, { said, name }) {
 function meant(text) {
   const said = plain(text);
   const [, turn, name] =
-    /^(turn on|turn off|switch on|switch off|open|click|press|choose|select|go to|打开|打開|開啟|关闭|關閉|选择|選擇|点击|點擊) ?(?:the )?(.+)$/.exec(
+    /^(turn on|turn off|switch on|switch off|open|click|press|choose|select|go to|ativar|ligar|desativar|desligar|abrir|clicar|pressionar|escolher|selecionar|ir para|打开|打開|開啟|关闭|關閉|选择|選擇|点击|點擊) ?(?:(?:the|o|a|os|as) )?(.+)$/.exec(
       said,
     ) || [];
   const [, before, after] =
@@ -1043,9 +1324,9 @@ function meant(text) {
   return {
     said,
     name: name || before,
-    on: /on$|켜|打开|打開|開啟/.test(verb)
+    on: /on$|^(?:ativar|ligar)$|켜|打开|打開|開啟/.test(verb)
       ? true
-      : /off$|꺼|关闭|關閉/.test(verb)
+      : /off$|^(?:desativar|desligar)$|꺼|关闭|關閉/.test(verb)
         ? false
         : undefined,
   };
@@ -1127,7 +1408,7 @@ function applyPrefs(next) {
   if (
     !page ||
     recording ||
-    ["instructions", "models", "language"].includes(page)
+    ["instructions", "models", "language", "antigravityAccounts"].includes(page)
   )
     return;
   const top = $("settings").scrollTop;

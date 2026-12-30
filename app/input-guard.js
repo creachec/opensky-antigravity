@@ -93,7 +93,7 @@ function windowsKeyboard(read) {
   return held;
 }
 
-function* windowsKeys(held) {
+function* windowsKeys(held, ignored) {
   for (let vk = 8; vk <= 0xe2; vk++) {
     // VK_GAMEPAD_A through VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT are controller
     // states. A separately mapped keyboard key still counts as typing.
@@ -101,18 +101,20 @@ function* windowsKeys(held) {
     // Only some keyboards have the last two: 0xdf is ! on a French one and
     // 0xe2 the key beside its left Shift. In between, no key has a character.
     if (vk === 0xe0 || vk === 0xe1) continue;
+    if (ignored?.has(vk)) continue;
     if (held(vk) < 0) yield vk;
   }
 }
-function windowsTyping(held) {
-  return !windowsKeys(held).next().done;
+function windowsTyping(held, ignored) {
+  return !windowsKeys(held, ignored).next().done;
 }
 
-// MOUSEINPUT records: one that places the pointer, then each press and release.
-// Windows counts positions across all displays in 65,536 steps. Rounding up
-// lands on the same pixel when Windows rounds down.
-function windowsClick({ x, y }, [left, top, width, height], flag, count) {
+// Encode a virtual-desktop pixel into Windows' 0..65535 absolute range.
+// Rounding up lands on the same pixel when Windows rounds down.
+function windowsVirtualPoint({ x, y }, [left, top, width, height]) {
   const step = (value, size) => {
+    if (!Number.isFinite(value) || !Number.isFinite(size) || size <= 0)
+      throw Error("Display changed. Ask again.");
     const encoded = Math.ceil((value * 65536) / size);
     // The virtual desktop can change after the monitor was checked. Never
     // send a point that Windows would clamp or round onto a different pixel.
@@ -124,13 +126,222 @@ function windowsClick({ x, y }, [left, top, width, height], flag, count) {
       throw Error("Display changed. Ask again.");
     return encoded;
   };
+  return { dx: step(x - left, width), dy: step(y - top, height) };
+}
+
+// Single 40-byte Windows MOUSEINPUT record at absolute virtual-desktop pixels
+// (MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK = 0xc001)
+// combined with any optional button or wheel flags.
+function windowsMouseEvent({ x, y }, area, flags = 0, mouseData = 0) {
+  const { dx, dy } = windowsVirtualPoint({ x, y }, area);
+  const event = Buffer.alloc(40);
+  event.writeInt32LE(dx, 8);
+  event.writeInt32LE(dy, 12);
+  event.writeUInt32LE(mouseData >>> 0, 16);
+  event.writeUInt32LE((0xc001 | flags) >>> 0, 20);
+  return event;
+}
+
+// Windows wheel MOUSEINPUT buffer: vertical (0x0800) and/or horizontal (0x1000).
+function windowsWheelEvent(dy, dx = 0) {
+  const parts = [];
+  if (dy) {
+    const event = Buffer.alloc(40);
+    event.writeUInt32LE(-dy >>> 0, 16);
+    event.writeUInt32LE(0x0800, 20);
+    parts.push(event);
+  }
+  if (dx) {
+    const event = Buffer.alloc(40);
+    event.writeUInt32LE(dx >>> 0, 16);
+    event.writeUInt32LE(0x1000, 20);
+    parts.push(event);
+  }
+  return parts.length ? Buffer.concat(parts) : Buffer.alloc(0);
+}
+
+// Smooth ease-in-out cubic drag waypoints from `from` to `to` in integer screen
+// pixels, starting near `from` and always ending at exact `{ x: to.x, y: to.y }`.
+function windowsDragPath(from, to, { durationMs = 320, steps } = {}) {
+  if (!from || !to || ![from.x, from.y, to.x, to.y].every(Number.isFinite))
+    throw Error("Invalid drag coordinates.");
+  const fx = Math.round(from.x);
+  const fy = Math.round(from.y);
+  const tx = Math.round(to.x);
+  const ty = Math.round(to.y);
+  if (fx === tx && fy === ty) return [{ x: tx, y: ty }];
+  const count =
+    steps !== undefined
+      ? Math.min(80, Math.max(1, Math.round(Number(steps) || 1)))
+      : Math.min(
+          80,
+          Math.max(
+            8,
+            Math.round(
+              (Number.isFinite(durationMs) && durationMs > 0
+                ? durationMs
+                : 320) / 16,
+            ),
+          ),
+        );
+  const points = [];
+  for (let i = 1; i <= count; i++) {
+    if (i === count) {
+      points.push({ x: tx, y: ty });
+      continue;
+    }
+    const t = i / count;
+    const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    points.push({
+      x: Math.round(fx + (tx - fx) * eased),
+      y: Math.round(fy + (ty - fy) * eased),
+    });
+  }
+  return points;
+}
+
+const dragButtons = new Set(["left", "right", "middle"]);
+
+// Deterministic drag state machine shared across OS drivers and unit tests.
+// Guarantees mouse button UP and reverse-order modifier UP in `finally` even on
+// AbortSignal cancellation, takeover checks, or driver errors.
+function createDragExecutor({
+  resolveModifiers = (list) => list ?? [],
+  validateBefore,
+  keyDown = () => {},
+  keyUp = () => {},
+  mouseDown,
+  mouseMove,
+  mouseUp,
+  afterRelease,
+}) {
+  return async function drag(from, to, options = {}) {
+    const {
+      button = "left",
+      modifiers = [],
+      durationMs = 320,
+      steps,
+      holdStartMs = 45,
+      holdEndMs = 35,
+      signal,
+      check,
+      delay = require("node:timers/promises").setTimeout,
+    } = options;
+
+    signal?.throwIfAborted();
+    if (!dragButtons.has(button)) throw Error("Unsupported mouse button");
+    const resolvedMods = resolveModifiers(modifiers);
+    const points = windowsDragPath(from, to, { durationMs, steps });
+    const startPoint = { x: Math.round(from.x), y: Math.round(from.y) };
+    const state = await validateBefore?.(
+      startPoint,
+      points.at(-1),
+      button,
+      points,
+    );
+    await check?.();
+    signal?.throwIfAborted();
+
+    const sleep = async (ms) => {
+      if (!(ms > 0)) return;
+      await delay(ms, undefined, signal ? { signal } : undefined);
+    };
+
+    const startHold =
+      Number.isFinite(holdStartMs) && holdStartMs >= 0 ? holdStartMs : 45;
+    const endHold =
+      Number.isFinite(holdEndMs) && holdEndMs >= 0 ? holdEndMs : 35;
+    const totalDuration =
+      Number.isFinite(durationMs) && durationMs >= 0 ? durationMs : 320;
+    const stepMs = Math.max(4, Math.round(totalDuration / points.length));
+
+    let mask = 0;
+    const heldMods = [];
+    let buttonDown = false;
+    let lastPoint = startPoint;
+    let primaryError;
+    let cleanupError;
+
+    try {
+      for (const mod of resolvedMods) {
+        signal?.throwIfAborted();
+        const flag = typeof mod === "object" && mod ? (mod.flag ?? 0) : 0;
+        const nextMask = mask | flag;
+        mask = nextMask;
+        // Register before dispatching keyDown so `finally` always attempts a
+        // best-effort release even if keyDown throws or aborts mid-send.
+        heldMods.unshift(mod);
+        await keyDown(mod, nextMask, state);
+        signal?.throwIfAborted();
+      }
+
+      signal?.throwIfAborted();
+      // Register before dispatching mouseDown so `finally` always attempts a
+      // best-effort mouseUp even if mouseDown fails after entering the OS queue.
+      buttonDown = true;
+      await mouseDown(startPoint, button, mask, state);
+      signal?.throwIfAborted();
+
+      if (startHold > 0) await sleep(startHold);
+      signal?.throwIfAborted();
+      await check?.();
+
+      for (let i = 0; i < points.length; i++) {
+        signal?.throwIfAborted();
+        await check?.();
+        const pt = points[i];
+        await mouseMove(pt, button, mask, state);
+        lastPoint = pt;
+        if (i < points.length - 1) await sleep(stepMs);
+      }
+
+      if (endHold > 0) await sleep(endHold);
+      signal?.throwIfAborted();
+      await check?.();
+    } catch (error) {
+      primaryError = error;
+      throw error;
+    } finally {
+      if (buttonDown) {
+        try {
+          await mouseUp(lastPoint, button, mask, state);
+        } catch (error) {
+          cleanupError ??= error;
+        } finally {
+          buttonDown = false;
+        }
+      }
+      for (const mod of heldMods) {
+        const flag = typeof mod === "object" && mod ? (mod.flag ?? 0) : 0;
+        mask &= ~flag;
+        try {
+          await keyUp(mod, mask, state);
+        } catch (error) {
+          cleanupError ??= error;
+        }
+      }
+      try {
+        await afterRelease?.(button, state);
+      } catch (error) {
+        cleanupError ??= error;
+      }
+    }
+    if (!primaryError && cleanupError) throw cleanupError;
+  };
+}
+
+// MOUSEINPUT records: one that places the pointer, then each press and release.
+// Works for left (0x0002 -> 0x0004), right (0x0008 -> 0x0010), and middle
+// (0x0020 -> 0x0040) since each release flag is `flag * 2`.
+function windowsClick({ x, y }, area, flag, count) {
+  const { dx, dy } = windowsVirtualPoint({ x, y }, area);
   const flags = [0xc001]; // Move, absolute, all displays.
   for (let i = 0; i < count; i++) flags.push(flag, flag * 2);
   const events = Buffer.alloc(flags.length * 40);
   flags.forEach((value, i) => {
     if (!i) {
-      events.writeInt32LE(step(x - left, width), 8);
-      events.writeInt32LE(step(y - top, height), 12);
+      events.writeInt32LE(dx, 8);
+      events.writeInt32LE(dy, 12);
     }
     events.writeUInt32LE(value, i * 40 + 20);
   });
@@ -367,6 +578,10 @@ module.exports = {
   windowsKeyboard,
   windowsTyping,
   windowsClick,
+  windowsMouseEvent,
+  windowsWheelEvent,
+  windowsDragPath,
+  createDragExecutor,
   countPresses,
   countStrokes,
   foreground,

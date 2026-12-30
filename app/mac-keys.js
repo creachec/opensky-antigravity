@@ -80,7 +80,7 @@ function macKeys(ffi) {
     find(key, usual, chord) {
       // Every layout has the digits in the same places, some only with Shift.
       // Apps expect them without it.
-      if (!/^[a-z=,./[\]-]$/.test(key)) return;
+      if (!/^[a-z=,./[\]`;'\\-]$/.test(key)) return;
       const held = chord.some((k) => k === "primary" || k === "meta");
       return look((typed) => findKey(key, usual, typed, held ? command : 0));
     },

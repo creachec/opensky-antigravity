@@ -53,6 +53,7 @@ function scopedBatch(steps) {
     if (["label", "line", "box", "wait"].includes(step.action)) continue;
     if (
       step.action === "click" &&
+      !step.modifiers?.length &&
       Number.isFinite(step.x) &&
       Number.isFinite(step.y)
     )

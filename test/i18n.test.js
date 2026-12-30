@@ -2,6 +2,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { language, translate, translateDocument } = require("../app/i18n");
 const { longPause } = require("../app/commands");
+const {
+  languageCatalog,
+  settingsCommand,
+  spokenStop,
+  stopsListening,
+} = require("../app/languages");
 
 test("Korean regional variants select Korean and unsupported UI locales fall back to English", () => {
   for (const locale of ["ko", "ko-KR", "ko_KR", "KO-kp"])
@@ -13,6 +19,81 @@ test("Korean regional variants select Korean and unsupported UI locales fall bac
   assert.equal(translate("ko", "External diagnostic"), "External diagnostic");
 });
 
+test("Portuguese locales select pt-BR, survive a second lookup, and support voice commands", () => {
+  for (const locale of ["pt", "pt-BR", "pt_BR", "pt-PT", "PT", "PT-br"])
+    assert.equal(language(locale), "pt-BR");
+  assert.equal(language(language("pt-BR")), "pt-BR");
+  for (const locale of ["ptx", "en-PT", "es-BR", null])
+    assert.equal(language(locale), "en");
+  assert.equal(translate("pt-BR", "Start listening"), "Começar a ouvir");
+  assert.equal(translate("pt-BR", "Stop listening"), "Parar de ouvir");
+  assert.equal(translate("pt-BR", "Creative apps"), "Aplicativos criativos");
+  assert.equal(
+    translate("pt-BR", "League of Legends coach"),
+    "Coach de League of Legends",
+  );
+  assert.equal(translate("pt-BR", "Thinking effort"), "Esforço de raciocínio");
+  assert.equal(translate("pt-BR", "Adobe Bridge (CEP)"), "Ponte Adobe (CEP)");
+  assert.equal(translate("pt-BR", "Dragging…"), "Arrastando…");
+  assert.equal(translate("pt-BR", "Undoable (⌘Z)"), "Reversível (⌘Z)");
+  assert.equal(
+    translate("pt-BR", "Undoable with ⌘Z"),
+    "Pode ser desfeito com ⌘Z",
+  );
+  assert.equal(
+    translate(
+      "pt-BR",
+      "League of Legends coach is read-only. Turn it off to control the desktop.",
+    ),
+    "O Coach de League of Legends é somente leitura. Desative-o para controlar o computador.",
+  );
+  assert.equal(
+    translate("pt-BR", "External diagnostic"),
+    "External diagnostic",
+  );
+  for (const text of [
+    "Parar de ouvir",
+    "Pare de ouvir.",
+    "Para de ouvir!",
+    "Hey Opensky, pare de ouvir",
+  ]) {
+    assert.equal(spokenStop(text), true, text);
+    assert.equal(stopsListening(text), true, text);
+  }
+  for (const text of ["Pare", "Para", "Parar de ouvir música"])
+    assert.equal(stopsListening(text), false, text);
+  for (const text of [
+    "abrir configurações do opensky",
+    "configurações do opensky",
+    "mostrar configurações do opensky",
+    "Abrir as configurações do Opensky.",
+    "Configurações do Open Sky!",
+    "mostre as configurações do opensky",
+    "abrir configuracoes do opensky",
+  ])
+    assert.equal(settingsCommand(text), true, text);
+  for (const text of [
+    "abrir configurações",
+    "configurações",
+    "abrir configurações do Chrome",
+    "configurações do opensky são confusas",
+  ])
+    assert.equal(settingsCommand(text), false, text);
+  const catalog = languageCatalog();
+  assert.equal(
+    catalog.find((l) => l.id === "pt-BR")?.status?.listening,
+    "Ouvindo",
+  );
+  assert.equal(
+    catalog.find((l) => l.id === "pt")?.status?.listening,
+    "A ouvir",
+  );
+  assert.equal(
+    catalog.find((l) => l.id === "pt-PT")?.status?.listening,
+    "A ouvir",
+  );
+});
+
 test("setup translates server and key errors without changing the examples", () => {
   const { normalizeBaseUrl } = require("../app/gateway-url");
   const { defaults, saveConfig } = require("../app/providers");
@@ -21,10 +102,12 @@ test("setup translates server and key errors without changing the examples", () 
     assert.throws(run, ({ message }) => {
       for (const [locale, script] of [
         ["ko", /[가-힣]/],
+        ["pt-BR", /\b(?:Informe|Use|Escolha)\b/],
         ["zh-Hans", /\p{Script=Han}/u],
         ["zh-Hant", /\p{Script=Han}/u],
       ]) {
         const shown = translate(locale, message);
+        assert.notEqual(shown, message, locale + ": " + message);
         assert.match(shown, script, message);
         assert.ok(shown.includes(example), shown);
       }
@@ -91,6 +174,7 @@ test("a missing GNOME keyboard layout explains the pause in each language", () =
   const message = "Paused · GNOME couldn’t confirm your keyboard layout.";
   for (const [locale, label] of [
     ["ko", "키보드"],
+    ["pt-BR", "teclado"],
     ["zh-Hans", "键盘布局"],
     ["zh-Hant", "鍵盤配置"],
   ]) {
@@ -103,6 +187,7 @@ test("a missing GNOME keyboard layout explains the pause in each language", () =
 test("a long task and a repeated action explain the pause in each language", () => {
   for (const [locale, carry] of [
     ["ko", "계속하"],
+    ["pt-BR", "continue"],
     ["zh-Hans", "继续"],
     ["zh-Hant", "繼續"],
   ]) {
@@ -120,6 +205,7 @@ test("privacy notices name who receives what, and keep a diagnostic as it is", (
     "Your voice and screen go to {service} until you stop. This can cost money.";
   for (const [locale, privacy, allow] of [
     ["ko", /중지할 때까지 음성과 화면.*Google.*요금/, "허용"],
+    ["pt-BR", /Sua voz e sua tela.*Google.*até você parar.*custos/, "Permitir"],
     ["zh-Hans", /停止之前，声音和屏幕.*Google.*费用/, "允许"],
     ["zh-Hant", /停止之前，聲音和螢幕.*Google.*費用/, "允許"],
   ]) {
@@ -159,6 +245,7 @@ test("static localization updates text and ARIA, but not option values or script
   };
   for (const [locale, settings, voice, closeSetup] of [
     ["ko", "설정", "듣기 시작", "설정 닫기"],
+    ["pt-BR", "Configurações", "Começar a ouvir", "Fechar configuração"],
     ["zh-Hans", "设置", "开始聆听", "关闭设置"],
     ["zh-Hant", "設定", "開始聆聽", "關閉設定"],
   ]) {
@@ -279,7 +366,12 @@ test("translations keep the same gaps to fill in", () => {
 });
 test("data that is shown later is translated too", () => {
   const { tables } = require("../app/i18n");
-  const { services, chatModels, antigravityModels } = require("../app/ai");
+  const {
+    services,
+    chatModels,
+    antigravityModels,
+    antigravityEfforts,
+  } = require("../app/ai");
   const { trouble } = require("../app/trouble");
   const { examples } = require("../app/examples");
   const { permissions } = require("../app/permissions");
@@ -295,6 +387,7 @@ test("data that is shown later is translated too", () => {
       ...chatModels,
       ...antigravityModels,
     ].map((m) => m.detail),
+    ...antigravityEfforts.map((e) => e.name),
     ...examples.flatMap(([title, text]) => [title, text]),
   ];
   const messages = [];

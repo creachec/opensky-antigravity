@@ -404,11 +404,30 @@ const messengers =
   /mobilesms|whatsapp|telegram|signal|slack|discord|teams|messenger|wechat|xinwechat|line\b|kakao|viber|skype|zoom|lark|feishu|dingtalk/i;
 const mail = /apple\.mail|outlook|thunderbird|spark|airmail|olk(?:\.exe)?$/i;
 const files = /apple\.finder|^explorer(?:\.exe)?$/i;
+const adobeHostPattern =
+  /^(?:afterfx|adobe premiere pro)(?:\.exe)?$|com\.adobe\.(?:aftereffects|premierepro)/i;
 
-const editing =
-  /^(?:shift\+)?(?:tab|escape|left|right|up|down|home|end|pageup|pagedown|backspace|[a-z0-9,./=[\]-])$/i;
-const commands =
-  /^(?:primary|ctrl|alt|shift)(?:\+(?:primary|ctrl|alt|shift))?\+(?:tab|left|right|up|down|home|end|pageup|pagedown|[a-z0-9,./=[\]-])$/i;
+const proKey =
+  "(?:f(?:1[0-2]|[1-9])|num(?:[0-9]|enter|[+*/-])|[a-z0-9,./=[\\]`\\\\;'-])";
+const editing = new RegExp(
+  "^(?:shift\\+)?(?:tab|escape|left|right|up|down|home|end|pageup|pagedown|backspace|" +
+    proKey +
+    ")$",
+  "i",
+);
+const commands = new RegExp(
+  "^(?:primary|ctrl|alt|shift)(?:\\+(?:primary|ctrl|alt|shift))?\\+(?:tab|left|right|up|down|home|end|pageup|pagedown|" +
+    proKey +
+    ")$",
+  "i",
+);
+
+function splitChord(chord) {
+  const match = /(^|\+)num\+$/i.exec(chord);
+  if (!match) return chord.split("+");
+  const prefix = chord.slice(0, match.index);
+  return match[1] === "+" ? [...prefix.split("+"), "num+"] : ["num+"];
+}
 
 // Return and Space press whatever is focused, so they need to know where.
 function submits(step, app) {
@@ -420,6 +439,12 @@ function submits(step, app) {
 function key(step, app, platform) {
   const chord = step.text.toLowerCase();
   if (chord === "enter" || chord === "space") return submits(step, app);
+  if (
+    chord === "numenter" &&
+    app &&
+    (terminals.test(app.id) || messengers.test(app.id))
+  )
+    return submits(step, app);
   if (chord === "shift+enter") return null;
   if (/\+enter$/.test(chord)) return "send";
   if (/(?:^|\+)(?:delete|backspace)$/.test(chord)) {
@@ -434,7 +459,7 @@ function key(step, app, platform) {
   if (!commands.test(chord)) return editing.test(chord) ? null : "unknown";
   // Match the held keys, without changing the chord shown or sent. Keep
   // unfamiliar combinations above on the stricter "unknown" review path.
-  const modifiers = chord.split("+");
+  const modifiers = splitChord(chord);
   const key = modifiers.pop();
   const ctrl = modifiers.includes("ctrl");
   const primary =
@@ -482,11 +507,24 @@ function content({ role, name }) {
 // the names of what's near the button.
 function cost(
   step,
-  { item: target, around, app, platform = process.platform } = {},
+  {
+    item: target,
+    around,
+    app,
+    platform = process.platform,
+    adobeAnalysis,
+  } = {},
 ) {
+  const { action } = step;
+  if (action === "adobe_inspect") return null;
   const found = [];
   const item = command(target);
-  const { action } = step;
+  if (action === "adobe_script") {
+    found.push("run");
+    if (adobeAnalysis?.risk === "high") found.push("delete");
+    if (declared.includes(adobeAnalysis?.effect))
+      found.push(adobeAnalysis.effect);
+  }
   if (action === "record") found.push("record");
   if (declared.includes(step.effect)) found.push(step.effect);
   if (action === "click" || action === "double_click") {
@@ -509,8 +547,16 @@ function cost(
 // number too. A click that nobody can name comes with a picture instead.
 function needsNumber(step, kind) {
   return (
+    step.action === "adobe_script" ||
     ["pay", "delete", "run"].includes(kind) ||
     (kind === "unknown" && !step.action.includes("click"))
   );
 }
-module.exports = { cost, effects, named, needsNumber, terminals };
+module.exports = {
+  cost,
+  effects,
+  named,
+  needsNumber,
+  terminals,
+  adobeHostPattern,
+};

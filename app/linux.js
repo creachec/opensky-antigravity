@@ -4,6 +4,7 @@ const { homedir } = require("node:os");
 const { join } = require("node:path");
 const { gnome, isGnomeWayland } = require("./gnome");
 const { normalizeShortcut } = require("./commands");
+const { createDragExecutor } = require("./input-guard");
 const { plainKeys } = require("./input-method");
 const { waylandCommands, scrollSteps } = require("./wayland");
 const { keyTaker } = require("./x11-focus");
@@ -67,6 +68,37 @@ const symbols = {
   "/": "slash",
   "[": "bracketleft",
   "]": "bracketright",
+  f1: "F1",
+  f2: "F2",
+  f3: "F3",
+  f4: "F4",
+  f5: "F5",
+  f6: "F6",
+  f7: "F7",
+  f8: "F8",
+  f9: "F9",
+  f10: "F10",
+  f11: "F11",
+  f12: "F12",
+  "`": "grave",
+  "\\": "backslash",
+  ";": "semicolon",
+  "'": "apostrophe",
+  num0: "KP_0",
+  num1: "KP_1",
+  num2: "KP_2",
+  num3: "KP_3",
+  num4: "KP_4",
+  num5: "KP_5",
+  num6: "KP_6",
+  num7: "KP_7",
+  num8: "KP_8",
+  num9: "KP_9",
+  numenter: "KP_Enter",
+  "num+": "KP_Add",
+  "num-": "KP_Subtract",
+  "num*": "KP_Multiply",
+  "num/": "KP_Divide",
 };
 const modifiers = {
   ctrl: "ctrl",
@@ -75,10 +107,18 @@ const modifiers = {
   shift: "shift",
   meta: "super",
 };
-function chord(value) {
+const linuxButtons = new Set(["left", "right", "middle"]);
+const x11Buttons = { left: "1", middle: "2", right: "3" };
+function splitChord(value) {
   const parts = normalizeShortcut(value)
     .split("+")
     .map((s) => s.trim());
+  if (parts.length >= 2 && parts.at(-1) === "" && parts.at(-2) === "num")
+    parts.splice(-2, 2, "num+");
+  return parts;
+}
+function chord(value) {
+  const parts = splitChord(value);
   const key = parts.pop();
   if (
     parts.length > 4 ||
@@ -87,6 +127,22 @@ function chord(value) {
   )
     throw Error("Unsupported shortcut");
   return { mods: parts.map((k) => modifiers[k]), key: symbols[key] || key };
+}
+function resolveLinuxModifiers(list) {
+  if (!list || !list.length) return [];
+  if (!Array.isArray(list)) throw Error("Unsupported modifier");
+  const seen = new Set();
+  const resolved = [];
+  for (const item of list) {
+    if (typeof item !== "string") throw Error("Unsupported modifier");
+    const name = normalizeShortcut(item);
+    if (!Object.hasOwn(modifiers, name)) throw Error("Unsupported modifier");
+    const mapped = modifiers[name];
+    if (seen.has(mapped)) continue;
+    seen.add(mapped);
+    resolved.push(mapped);
+  }
+  return resolved;
 }
 // An app from Flatpak starts by its ID, from a folder that usually isn't on the
 // PATH. One is for everybody on this computer, the other for this person.
@@ -263,8 +319,8 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
       ...driver,
       launch: (name) => launch(name, gnomeApps),
       async press(value) {
-        const names = normalizeShortcut(value).split("+");
-        chord(names.join("+"));
+        const names = splitChord(value);
+        chord(value);
         await driver.press(names);
       },
     };
@@ -509,45 +565,137 @@ function linux(env = process.env, exec = run, keys = spareKeys({ env })) {
         return dispatch("hl.dsp.cursor.move({ x = " + x + ", y = " + y + " })");
       await exec("xdotool", ["mousemove", String(x), String(y)]);
     },
-    async click(_, button, count, signal) {
+    async click(_, button = "left", count = 1, signal, rawMods = []) {
       supported();
+      signal?.throwIfAborted();
+      if (!linuxButtons.has(button)) throw Error("Unsupported mouse button");
+      const mods = resolveLinuxModifiers(rawMods);
       // Ctrl and Shift may still be down after keyboard approval. Let xdotool
       // clear them for each input, including wheel events and plain text.
       if (hypr) {
+        if (mods.length)
+          throw Error("Modifier mouse input is not supported on Hyprland.");
         // Let each press and release finish, but Stop can cancel the next one.
         for (let i = 0; i < count; i++) {
           signal?.throwIfAborted();
           await exec("wlrctl", ["pointer", "click", button]);
         }
-      } else
-        // xdotool also waits after the last click, 100 ms unless told otherwise.
-        // A key the person presses meanwhile looks as if it came before the
-        // click, and the text that follows would go wherever that key led.
-        await exec("xdotool", [
-          "click",
-          "--clearmodifiers",
-          "--repeat",
-          String(count),
-          ...(count === 1 ? ["--delay", "12"] : []),
-          button === "right" ? "3" : "1",
-        ]);
+      } else {
+        const btn = x11Buttons[button];
+        if (!mods.length) {
+          // xdotool also waits after the last click, 100 ms unless told otherwise.
+          // A key the person presses meanwhile looks as if it came before the
+          // click, and the text that follows would go wherever that key led.
+          await exec("xdotool", [
+            "click",
+            "--clearmodifiers",
+            "--repeat",
+            String(count),
+            ...(count === 1 ? ["--delay", "12"] : []),
+            btn,
+          ]);
+          return;
+        }
+        const heldMods = [];
+        try {
+          for (const mod of mods) {
+            signal?.throwIfAborted();
+            // Register before dispatching keydown and omit `signal` so xdotool
+            // isn't killed mid-press; always release best-effort in `finally`.
+            heldMods.unshift(mod);
+            await exec("xdotool", ["keydown", mod]);
+            signal?.throwIfAborted();
+          }
+          await exec(
+            "xdotool",
+            [
+              "click",
+              "--repeat",
+              String(count),
+              ...(count === 1 ? ["--delay", "12"] : []),
+              btn,
+            ],
+            undefined,
+            signal,
+          );
+        } finally {
+          for (const mod of heldMods) {
+            try {
+              await exec("xdotool", ["keyup", mod]);
+            } catch {}
+          }
+        }
+      }
     },
-    async scroll(dy) {
+    async scroll(dy, options = {}) {
       supported();
-      if (!dy) return;
-      const steps = scrollSteps(dy);
-      if (hypr) await exec("wlrctl", ["pointer", "scroll", String(steps), "0"]);
-      else
+      const { dx = 0, modifiers: rawMods = [] } = options || {};
+      const mods = resolveLinuxModifiers(rawMods);
+      if (!dy && !dx) return;
+      if (hypr) {
+        if (mods.length)
+          throw Error("Modifier mouse input is not supported on Hyprland.");
+        const vertical = dy ? scrollSteps(dy) : 0;
+        const horizontal = dx ? scrollSteps(dx) : 0;
+        await exec("wlrctl", [
+          "pointer",
+          "scroll",
+          String(vertical),
+          String(horizontal),
+        ]);
+        return;
+      }
+      const sendWheel = async (amount, negativeBtn, positiveBtn, clear) => {
+        const steps = scrollSteps(amount);
         await exec("xdotool", [
           "click",
-          "--clearmodifiers",
+          ...(clear ? ["--clearmodifiers"] : []),
           "--repeat",
           String(Math.abs(steps)),
           "--delay",
           "12",
-          dy > 0 ? "5" : "4",
+          amount > 0 ? positiveBtn : negativeBtn,
         ]);
+      };
+      if (!mods.length) {
+        if (dy) await sendWheel(dy, "4", "5", true);
+        if (dx) await sendWheel(dx, "6", "7", true);
+        return;
+      }
+      const heldMods = [];
+      try {
+        for (const mod of mods) {
+          heldMods.unshift(mod);
+          await exec("xdotool", ["keydown", mod]);
+        }
+        if (dy) await sendWheel(dy, "4", "5", false);
+        if (dx) await sendWheel(dx, "6", "7", false);
+      } finally {
+        for (const mod of heldMods) {
+          try {
+            await exec("xdotool", ["keyup", mod]);
+          } catch {}
+        }
+      }
     },
+    drag: createDragExecutor({
+      resolveModifiers: resolveLinuxModifiers,
+      validateBefore(_from, _to, button) {
+        supported();
+        if (hypr) throw Error("Drag is not supported on Hyprland.");
+        return { btn: x11Buttons[button] };
+      },
+      keyDown: (mod) => exec("xdotool", ["keydown", mod]),
+      keyUp: (mod) => exec("xdotool", ["keyup", mod]),
+      async mouseDown(pt, _button, _mask, { btn }) {
+        await exec("xdotool", ["mousemove", String(pt.x), String(pt.y)]);
+        await exec("xdotool", ["mousedown", btn]);
+      },
+      mouseMove: (pt) =>
+        exec("xdotool", ["mousemove", String(pt.x), String(pt.y)]),
+      mouseUp: (_pt, _button, _mask, { btn }) =>
+        exec("xdotool", ["mouseup", btn]),
+    }),
     async press(value, signal, expected) {
       supported();
       signal?.throwIfAborted();

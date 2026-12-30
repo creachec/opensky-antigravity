@@ -173,6 +173,46 @@ function readKey(id, config, storage, env = process.env) {
   return secret.startsWith(prefix) ? secret.slice(prefix.length) : "";
 }
 
+const antigravityEfforts = ["low", "medium", "high", "xhigh"];
+const defaultAntigravityEffort = "medium";
+const antigravityEffortNames = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  xhigh: "Extra",
+};
+const antigravityAccountPattern = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/;
+function validAntigravityAccount(value) {
+  return (
+    typeof value === "string" &&
+    (value === "" || antigravityAccountPattern.test(value))
+  );
+}
+function validAntigravityEffort(value) {
+  return typeof value === "string" && antigravityEfforts.includes(value);
+}
+function sanitizeAntigravityAccounts(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== "object") continue;
+    const id = entry.id;
+    if (
+      typeof id !== "string" ||
+      !id ||
+      !validAntigravityAccount(id) ||
+      seen.has(id)
+    )
+      continue;
+    seen.add(id);
+    const label =
+      typeof entry.label === "string" ? entry.label.trim().slice(0, 60) : "";
+    result.push({ id, label });
+    if (result.length >= 20) break;
+  }
+  return result;
+}
 function validModel(id, model) {
   if (typeof model !== "string") return false;
   if (id === "studio") return studioId(model);
@@ -226,6 +266,29 @@ function saveConfig(config, prefs, storage, env = process.env) {
   };
   if (connectionChanged && next.reviewMode === "never")
     next.reviewMode = "matters";
+  if (validAntigravityEffort(prefs.antigravityEffort)) {
+    next.antigravityEffort = prefs.antigravityEffort;
+  } else if (id === "antigravity" || config.antigravityEffort !== undefined) {
+    next.antigravityEffort = validAntigravityEffort(config.antigravityEffort)
+      ? config.antigravityEffort
+      : defaultAntigravityEffort;
+  }
+  if (validAntigravityAccount(prefs.antigravityAccount)) {
+    next.antigravityAccount = prefs.antigravityAccount;
+  } else if (id === "antigravity" || config.antigravityAccount !== undefined) {
+    next.antigravityAccount = validAntigravityAccount(config.antigravityAccount)
+      ? config.antigravityAccount
+      : "";
+  }
+  if (Array.isArray(prefs.antigravityAccounts)) {
+    next.antigravityAccounts = sanitizeAntigravityAccounts(
+      prefs.antigravityAccounts,
+    );
+  } else if (Array.isArray(config.antigravityAccounts)) {
+    next.antigravityAccounts = sanitizeAntigravityAccounts(
+      config.antigravityAccounts,
+    );
+  }
   if (id === "custom") {
     next.customBaseUrl = customRoot;
     if (config.customBaseUrl !== next.customBaseUrl) {
@@ -316,9 +379,9 @@ function codexModels(data) {
     );
 }
 const antigravityOrder = [
+  "gemini-helium",
   "gemini-4-neon",
   "gemini-4-carbon",
-  "gemini-helium",
   "gemini-4-hydrogen",
 ];
 const antigravityVariant = /-(?:low|medium|high|xhigh)$/i;
@@ -337,7 +400,10 @@ function antigravityModels(session) {
     );
   const finalize = (list) => {
     sort(list);
-    if (
+    const helium = list.find((m) => m.id === "gemini-helium");
+    if (helium) {
+      for (const item of list) item.preferred = item === helium;
+    } else if (
       list.length &&
       !list.some((m) => m.preferred) &&
       rank(list[0].id) < antigravityOrder.length
@@ -398,6 +464,41 @@ function antigravityModels(session) {
   }
   return finalize(list);
 }
+function defaultThoughtLevels() {
+  return antigravityEfforts.map((id) => ({
+    id,
+    name: antigravityEffortNames[id],
+    recommended: id === defaultAntigravityEffort,
+  }));
+}
+function antigravityThoughtLevels(session) {
+  if (!session || typeof session !== "object") return defaultThoughtLevels();
+  const option = Array.isArray(session.configOptions)
+    ? session.configOptions.find((item) => item?.id === "thought_level")
+    : null;
+  if (!option || !Array.isArray(option.options)) return defaultThoughtLevels();
+  const flat = option.options.flatMap((entry) =>
+    Array.isArray(entry?.options) ? entry.options : [entry],
+  );
+  const seen = new Set();
+  const list = [];
+  for (const entry of flat) {
+    const id = entry?.value;
+    if (!validAntigravityEffort(id) || seen.has(id)) continue;
+    seen.add(id);
+    const name =
+      typeof entry.name === "string" && entry.name.trim()
+        ? entry.name.trim()
+        : antigravityEffortNames[id];
+    list.push({ id, name, recommended: id === defaultAntigravityEffort });
+  }
+  if (!list.length) return defaultThoughtLevels();
+  list.sort(
+    (a, b) =>
+      antigravityEfforts.indexOf(a.id) - antigravityEfforts.indexOf(b.id),
+  );
+  return list;
+}
 // One malformed catalog entry should not hide the other models. Strings also
 // have includes(), but only an array can declare individual capabilities.
 function hasCapability(list, name) {
@@ -432,6 +533,11 @@ module.exports = {
   hasCapability,
   codexModels,
   antigravityModels,
+  antigravityThoughtLevels,
+  antigravityEfforts,
+  defaultAntigravityEffort,
+  validAntigravityAccount,
+  validAntigravityEffort,
   routerModels,
   liveModels,
   sharesNames,

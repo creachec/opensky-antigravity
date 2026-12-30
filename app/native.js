@@ -5,6 +5,8 @@ const {
   windowsKeyboard,
   windowsTyping,
   windowsClick,
+  windowsMouseEvent,
+  createDragExecutor,
   countPresses,
   countStrokes,
   waitForApprovalRelease,
@@ -40,6 +42,37 @@ const keys = {
   "/": [44, 191],
   "[": [33, 219],
   "]": [30, 221],
+  f1: [122, 112],
+  f2: [120, 113],
+  f3: [99, 114],
+  f4: [118, 115],
+  f5: [96, 116],
+  f6: [97, 117],
+  f7: [98, 118],
+  f8: [100, 119],
+  f9: [101, 120],
+  f10: [109, 121],
+  f11: [103, 122],
+  f12: [111, 123],
+  "`": [50, 192],
+  "\\": [42, 220],
+  ";": [41, 186],
+  "'": [39, 222],
+  num0: [82, 96],
+  num1: [83, 97],
+  num2: [84, 98],
+  num3: [85, 99],
+  num4: [86, 100],
+  num5: [87, 101],
+  num6: [88, 102],
+  num7: [89, 103],
+  num8: [91, 104],
+  num9: [92, 105],
+  numenter: [76, 13],
+  "num+": [69, 107],
+  "num-": [78, 109],
+  "num*": [67, 106],
+  "num/": [75, 111],
 };
 [
   0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32,
@@ -48,6 +81,89 @@ const keys = {
 [29, 18, 19, 20, 21, 23, 22, 26, 28, 25].forEach(
   (code, i) => (keys[i] = [code, 48 + i]),
 );
+
+const modifierFlags = {
+  primary: 1 << 20,
+  meta: 1 << 20,
+  shift: 1 << 17,
+  ctrl: 1 << 18,
+  alt: 1 << 19,
+};
+
+function splitChord(value) {
+  const parts = normalizeShortcut(value).split("+");
+  // Preserve canonical trailing "num+" (e.g. "num+", "ctrl+num+") while still
+  // rejecting malformed chords like "num++" or "ctrl+".
+  if (parts.length >= 2 && parts.at(-1) === "" && parts.at(-2) === "num")
+    parts.splice(-2, 2, "num+");
+  return parts;
+}
+
+function resolveModifiers(list) {
+  if (!list || !list.length) return [];
+  if (!Array.isArray(list)) throw Error("Unsupported modifier");
+  const seenCodes = new Set();
+  const resolved = [];
+  for (const item of list) {
+    if (typeof item !== "string") throw Error("Unsupported modifier");
+    const name = normalizeShortcut(item);
+    if (!Object.hasOwn(modifierFlags, name))
+      throw Error("Unsupported modifier");
+    const code = keys[name][mac ? 0 : 1];
+    if (seenCodes.has(code)) continue;
+    seenCodes.add(code);
+    resolved.push({ name, code, flag: modifierFlags[name] });
+  }
+  return resolved;
+}
+
+function withModifiers(mods, pressMod, releaseMod, run) {
+  if (!mods.length) return run(0);
+  let mask = 0;
+  const heldMods = [];
+  let result;
+  let failed = false;
+  let releaseError;
+  try {
+    for (const mod of mods) {
+      const nextMask = mask | mod.flag;
+      mask = nextMask;
+      heldMods.unshift(mod);
+      pressMod(mod, nextMask);
+    }
+    result = run(mask);
+  } catch (error) {
+    failed = true;
+    throw error;
+  } finally {
+    for (const mod of heldMods) {
+      mask &= ~mod.flag;
+      try {
+        releaseMod(mod, mask);
+      } catch (error) {
+        releaseError ??= error;
+      }
+    }
+  }
+  if (!failed && releaseError) throw releaseError;
+  return result;
+}
+
+const macMouseButtons = {
+  left: { down: 1, up: 2, dragged: 6, button: 0 },
+  right: { down: 3, up: 4, dragged: 7, button: 1 },
+  middle: { down: 25, up: 26, dragged: 27, button: 2 },
+};
+
+// Windows GetAsyncKeyState reports both generic and left/right VKs for
+// synthetic modifiers sent via SendInput. Track all variants while a synthetic
+// drag/click/scroll holds them so typing() never triggers a false takeover.
+const windowsModifierAliases = {
+  16: [16, 0xa0, 0xa1],
+  17: [17, 0xa2, 0xa3],
+  18: [18, 0xa4, 0xa5],
+  91: [91, 92],
+};
 
 function quartz() {
   const lib = ffi.load(
@@ -88,6 +204,45 @@ function quartz() {
     post(place, e);
     release(e);
   };
+  // Post synthetic modifier presses at tap 1 (kCGSessionEventTap, like type())
+  // so CGEventSourceSecondsSinceLastEventType(1, 10) never mistakes them for
+  // human typing even when holdStartMs < 32 ms.
+  const key = (code, down, mask, place = 0) => {
+    const e = keyboard(null, code, down);
+    flags(e, mask);
+    emit(e, place);
+  };
+  const resolveMacButton = (button = "left") => {
+    if (!Object.hasOwn(macMouseButtons, button))
+      throw Error("Unsupported mouse button");
+    return macMouseButtons[button];
+  };
+  const drag = createDragExecutor({
+    resolveModifiers,
+    validateBefore: (_from, _to, button) => ({ btn: resolveMacButton(button) }),
+    keyDown: (mod, mask) => key(mod.code, true, mask, 1),
+    keyUp: (mod, mask) => key(mod.code, false, mask, 1),
+    mouseDown(pt, _button, mask, { btn }) {
+      const moved = mouse(null, 5, pt, 0);
+      if (mask) flags(moved, mask);
+      emit(moved);
+      const down = mouse(null, btn.down, pt, btn.button);
+      if (mask) flags(down, mask);
+      field(down, 1, 1);
+      emit(down);
+    },
+    mouseMove(pt, _button, mask, { btn }) {
+      const dragged = mouse(null, btn.dragged, pt, btn.button);
+      if (mask) flags(dragged, mask);
+      emit(dragged);
+    },
+    mouseUp(pt, _button, mask, { btn }) {
+      const up = mouse(null, btn.up, pt, btn.button);
+      if (mask) flags(up, mask);
+      field(up, 1, 1);
+      emit(up);
+    },
+  });
   return {
     typing: () => idle(1, 10) < 0.032,
     pressing: () => [0, 1, 2].some((button) => held(1, button)),
@@ -98,24 +253,47 @@ function quartz() {
     // Whether only the desktop, the Dock or the menu bar is there.
     bare: (p) => require("./controls/window-mac").bareAt(p),
     move: (p) => emit(mouse(null, 5, p, 0)),
-    click(p, button, count) {
-      const right = button === "right";
-      for (let i = 1; i <= count; i++)
-        for (const type of right ? [3, 4] : [1, 2]) {
-          const e = mouse(null, type, p, +right);
-          field(e, 1, i);
-          emit(e);
-        }
+    click(p, button = "left", count = 1, signal, modifiers = []) {
+      signal?.throwIfAborted();
+      const btn = resolveMacButton(button);
+      const mods = resolveModifiers(modifiers);
+      withModifiers(
+        mods,
+        (mod, mask) => key(mod.code, true, mask, 1),
+        (mod, mask) => key(mod.code, false, mask, 1),
+        (mask) => {
+          for (let i = 1; i <= count; i++)
+            for (const type of [btn.down, btn.up]) {
+              const e = mouse(null, type, p, btn.button);
+              if (mask) flags(e, mask);
+              field(e, 1, i);
+              emit(e);
+            }
+        },
+      );
     },
-    scroll: (dy) => emit(wheel(null, 0, 1, -dy)),
+    scroll(dy, options = {}) {
+      const { dx = 0, modifiers = [] } = options || {};
+      const mods = resolveModifiers(modifiers);
+      if (!dy && !dx) return;
+      withModifiers(
+        mods,
+        (mod, mask) => key(mod.code, true, mask, 1),
+        (mod, mask) => key(mod.code, false, mask, 1),
+        (mask) => {
+          const e = dx
+            ? wheel(null, 0, 2, -dy || 0, "int32_t", -dx)
+            : wheel(null, 0, 1, -dy);
+          if (mask) flags(e, mask);
+          emit(e);
+        },
+      );
+    },
+    drag,
     // Where the last key of a shortcut is on this Mac's keyboard, and whether a
     // digit needs Shift there.
     ...macKeys(ffi),
-    key(code, down, mask) {
-      const e = keyboard(null, code, down);
-      flags(e, mask);
-      emit(e);
-    },
+    key,
     // Takes the key events that macText prepares. They enter after the hardware
     // (1), or `typing` above would take them for the person's own keys.
     type(events) {
@@ -285,15 +463,16 @@ function windows() {
   );
   // Page Up through the arrows and Delete share scan codes with the keypad.
   // Without the extended flag, Num Lock makes Windows release Shift around them.
-  // The Windows key has only an extended code.
-  const extended = new Set([33, 34, 35, 36, 37, 38, 39, 40, 46, 91]);
+  // The Windows key and numpad divide (VK_DIVIDE = 111) have only extended codes.
+  // Numpad Enter shares VK_RETURN (13) with Enter and sets extended per key press.
+  const extended = new Set([33, 34, 35, 36, 37, 38, 39, 40, 46, 91, 111]);
   // The keyboard of the box that gets the key. In Notepad, its window can still
   // have another one.
   const typedOn = () => layout(owner(focused() || active(), null));
   // Web apps, games and remote desktops tell keys apart by their scan code. It
   // depends on the keyboard.
   const scan = (code) => scanCode(code, 0, typedOn()) & 0xff;
-  function key(code, down, unicode = false) {
+  function key(code, down, unicode = false, forceExtended = false) {
     // A key that is down has to come up again, whatever is in front by then.
     if (down) mayUse(active());
     const b = Buffer.alloc(40);
@@ -301,11 +480,79 @@ function windows() {
     b.writeUInt16LE(unicode ? 0 : code, 8);
     b.writeUInt16LE(unicode ? code : scan(code), 10);
     b.writeUInt32LE(
-      (unicode ? 4 : extended.has(code) ? 1 : 0) | (down ? 0 : 2),
+      (unicode ? 4 : forceExtended || extended.has(code) ? 1 : 0) |
+        (down ? 0 : 2),
       12,
     );
     if (!send(1, b, 40)) throw Error(blocked);
   }
+  const resolveMouseButton = (button = "left") => {
+    if (button === "middle") return { down: 0x0020, up: 0x0040, vk: 4 };
+    // With swapped mouse buttons, Windows also swaps what a program sends
+    // for left and right, while middle is unaffected.
+    const swapped = !!metric(23 /* SWAPBUTTON */);
+    if (button === "right")
+      return swapped
+        ? { down: 0x0002, up: 0x0004, vk: 1 }
+        : { down: 0x0008, up: 0x0010, vk: 2 };
+    if (button === "left")
+      return swapped
+        ? { down: 0x0008, up: 0x0010, vk: 2 }
+        : { down: 0x0002, up: 0x0004, vk: 1 };
+    throw Error("Unsupported mouse button");
+  };
+  const syntheticKeys = new Set();
+  const markSynthetic = (code, active) => {
+    for (const vk of windowsModifierAliases[code] ?? [code]) {
+      if (active) syntheticKeys.add(vk);
+      else syntheticKeys.delete(vk);
+    }
+  };
+  const drag = createDragExecutor({
+    resolveModifiers,
+    validateBefore(from, to, button) {
+      const btn = resolveMouseButton(button);
+      const area = [76, 77, 78, 79].map((index) => metric(index));
+      // Verify both endpoints against the current virtual desktop before any input.
+      windowsMouseEvent(from, area, btn.down);
+      windowsMouseEvent(to, area, btn.up);
+      mayUse(active(), windowAt(from), windowAt(to));
+      return { area, btn };
+    },
+    keyDown(mod) {
+      markSynthetic(mod.code, true);
+      key(mod.code, true);
+    },
+    keyUp(mod) {
+      try {
+        key(mod.code, false);
+      } finally {
+        markSynthetic(mod.code, false);
+      }
+    },
+    mouseDown(pt, _button, _mask, { area, btn }) {
+      const event = windowsMouseEvent(pt, area, btn.down);
+      if (!send(1, event, 40)) throw Error(blocked);
+    },
+    mouseMove(pt, _button, _mask, { area }) {
+      const event = windowsMouseEvent(pt, area, 0);
+      if (!send(1, event, 40)) throw Error(blocked);
+    },
+    mouseUp(pt, _button, _mask, { area, btn }) {
+      let event;
+      try {
+        event = windowsMouseEvent(pt, area, btn.up);
+      } catch {
+        event = Buffer.alloc(40);
+        event.writeUInt32LE(btn.up, 20);
+      }
+      if (!send(1, event, 40)) throw Error(blocked);
+    },
+    afterRelease() {
+      syntheticKeys.clear();
+      held.clicks();
+    },
+  });
   return {
     active,
     focus,
@@ -368,14 +615,14 @@ function windows() {
       }
       return null;
     },
-    typing: () => windowsTyping(held),
+    typing: () => windowsTyping(held, syntheticKeys),
     beginInput: keyboard.begin,
     keyStuck: keyboard.stuck,
     pressing: () => [1, 2, 4].some((button) => held(button) < 0),
     clicks: () => held.clicks(),
     strokes,
     enterHeld: () => held(13) < 0,
-    heldKeys: () => [...windowsKeys(held)],
+    heldKeys: () => [...windowsKeys(held, syntheticKeys)],
     cursorPixels() {
       const p = Buffer.alloc(8);
       if (!getCursor(p)) throw Error("Paused · The target changed. Ask again.");
@@ -470,12 +717,12 @@ function windows() {
       pinned = false;
     },
     // The click also carries its own position.
-    click(p, button, count) {
-      // With swapped mouse buttons, Windows also swaps what a program sends.
-      const swapped = !!metric(23 /* SWAPBUTTON */);
-      const flag = (button === "right") !== swapped ? 8 : 2;
+    click(p, button = "left", count = 1, signal, modifiers = []) {
+      signal?.throwIfAborted();
+      const btn = resolveMouseButton(button);
+      const mods = resolveModifiers(modifiers);
       const area = [76, 77, 78, 79].map((index) => metric(index));
-      const events = windowsClick(p, area, flag, count);
+      const events = windowsClick(p, area, btn.down, count);
       mayUse(active(), windowAt(p));
       // Confirm the actual borrowed pixel after the final asynchronous check.
       // A local command at the person's own pointer never borrows it.
@@ -484,31 +731,69 @@ function windows() {
         if (at.x !== p.x || at.y !== p.y)
           throw Error("Paused · The target changed. Ask again.");
       }
-      const size = events.length / 40;
-      const accepted = send(size, events, 40);
-      if (accepted !== size) {
-        // A move followed by down/up pairs stops on a press at 2 or 4.
-        // Try just its release before the pointer goes back.
-        if (accepted > 0 && accepted < size && accepted % 2 === 0) {
-          const at = accepted * 40;
+      withModifiers(
+        mods,
+        (mod) => {
+          markSynthetic(mod.code, true);
+          key(mod.code, true);
+        },
+        (mod) => {
           try {
-            send(1, events.subarray(at, at + 40), 40);
-          } catch {}
-        }
-        throw Error(blocked);
-      }
-      // Windows reports the button itself, whichever way they are swapped.
-      if (count > 1) held.twice(flag === 8 ? 2 : 1);
+            key(mod.code, false);
+          } finally {
+            markSynthetic(mod.code, false);
+          }
+        },
+        () => {
+          const size = events.length / 40;
+          const accepted = send(size, events, 40);
+          if (accepted !== size) {
+            // A move followed by down/up pairs stops on a press at 2 or 4.
+            // Try just its release before the pointer goes back.
+            if (accepted > 0 && accepted < size && accepted % 2 === 0) {
+              const at = accepted * 40;
+              try {
+                send(1, events.subarray(at, at + 40), 40);
+              } catch {}
+            }
+            throw Error(blocked);
+          }
+          // Windows reports the button itself, whichever way they are swapped.
+          if (count > 1) held.twice(btn.vk);
+        },
+      );
     },
-    scroll(dy) {
+    scroll(dy, options = {}) {
+      const { dx = 0, modifiers = [] } = options || {};
+      const mods = resolveModifiers(modifiers);
+      if (!dy && !dx) return;
       mayUse(active(), windowAt(this.cursorPixels()));
-      mouse(2048, 0, 0, -dy >>> 0, 0);
+      withModifiers(
+        mods,
+        (mod) => {
+          markSynthetic(mod.code, true);
+          key(mod.code, true);
+        },
+        (mod) => {
+          try {
+            key(mod.code, false);
+          } finally {
+            markSynthetic(mod.code, false);
+          }
+        },
+        () => {
+          if (dy) mouse(0x0800, 0, 0, -dy >>> 0, 0);
+          if (dx) mouse(0x1000, 0, 0, dx >>> 0, 0);
+        },
+      );
     },
-    key: (code, down) => key(code, down),
+    drag,
+    key: (code, down, _mask, forceExtended = false) =>
+      key(code, down, false, forceExtended),
     // The usual key for / has # on a German keyboard, where / is Shift + 7. With
     // Ctrl or another key held, keep the usual one. Many apps go by its code.
     find(sign, usual, chord) {
-      if (chord.length > 1 || !/^[=,./[\]-]$/.test(sign)) return;
+      if (chord.length > 1 || !/^[=,./[\]`;'\\-]$/.test(sign)) return;
       const found = keyFor(sign.charCodeAt(), typedOn());
       const held = found >> 8;
       // No key has it, or it needs something other than Shift, Ctrl and Alt.
@@ -551,21 +836,16 @@ function windows() {
   };
 }
 const driver = mac ? quartz() : windows();
+driver.keys = Object.freeze({ ...keys });
+driver.createDragExecutor = createDragExecutor;
 driver.press = (value) => {
-  const chord = normalizeShortcut(value).split("+");
-  const modifiers = {
-    primary: 1 << 20,
-    meta: 1 << 20,
-    shift: 1 << 17,
-    ctrl: 1 << 18,
-    alt: 1 << 19,
-  };
+  const chord = splitChord(value);
   if (
     chord.length > 5 ||
     chord.some(
       (k, i) =>
         !Object.hasOwn(keys, k) ||
-        (i < chord.length - 1 && !Object.hasOwn(modifiers, k)),
+        (i < chord.length - 1 && !Object.hasOwn(modifierFlags, k)),
     )
   )
     throw Error("Unsupported shortcut");
@@ -580,16 +860,16 @@ driver.press = (value) => {
   let releaseError;
   try {
     for (const k of chord) {
-      const flags = mask | (modifiers[k] || 0);
-      driver.key(code(k), true, flags);
+      const flags = mask | (modifierFlags[k] || 0);
+      driver.key(code(k), true, flags, k === "numenter");
       mask = flags;
       held.unshift(k);
     }
   } finally {
     for (const k of held) {
-      mask &= ~(modifiers[k] || 0);
+      mask &= ~(modifierFlags[k] || 0);
       try {
-        driver.key(code(k), false, mask);
+        driver.key(code(k), false, mask, k === "numenter");
       } catch (error) {
         // Attempt every remaining release without masking a failed press.
         releaseError ??= error;

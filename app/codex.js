@@ -545,9 +545,26 @@ class Subscription {
     const shot = await view.read(() => !this.closed && g === this.generation);
     if (this.closed || g !== this.generation) return;
     const { image: url, hint } = shot;
+    let dynamicContext = "";
+    if (typeof this.contextProvider === "function") {
+      try {
+        const provided = await this.contextProvider({
+          text,
+          hint,
+          model: this.model,
+        });
+        if (typeof provided === "string") dynamicContext = provided.trim();
+      } catch {
+        // Dynamic context is advisory; never fail a user turn on provider error.
+      }
+      if (this.closed || g !== this.generation) return;
+    }
     this.status("Thinking…");
     const input = [
       { type: "image", url },
+      ...(dynamicContext
+        ? [{ type: "text", text: dynamicContext, text_elements: [] }]
+        : []),
       ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
       audio
         ? { type: "audio", url: audio }

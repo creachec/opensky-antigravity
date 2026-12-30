@@ -190,7 +190,31 @@ class Gemini {
           this.disconnect();
         }
       };
-      const setup = () => this.send(this.wire.setup(this.handle));
+      const syncContext = () => {
+        if (typeof this.contextProvider !== "function") return "";
+        try {
+          const provided = this.contextProvider({ model: this.model });
+          if (provided && typeof provided.then === "function") {
+            provided.catch(() => {});
+            return "";
+          }
+          return typeof provided === "string" ? provided.trim() : "";
+        } catch {
+          return "";
+        }
+      };
+      const setup = () => {
+        const msg = this.wire.setup(this.handle);
+        const extra = syncContext();
+        this.setupContext = extra;
+        if (extra) {
+          if (msg?.setup?.systemInstruction?.parts?.[0]?.text)
+            msg.setup.systemInstruction.parts[0].text += "\n\n" + extra;
+          else if (typeof msg?.session?.instructions === "string")
+            msg.session.instructions += "\n\n" + extra;
+        }
+        this.send(msg);
+      };
       this.finishConnect = resolve;
       this.timeout = setTimeout(
         () => fail("Gemini Live connection timed out."),
@@ -373,15 +397,30 @@ class Gemini {
     const frame = this.screen.previous;
     const hint = this.observe && (await this.observe(frame));
     if (this.turn !== turn) return;
+    let dynamicContext = "";
+    if (typeof this.contextProvider === "function") {
+      try {
+        const provided = await this.contextProvider({
+          text,
+          hint,
+          model: this.model,
+        });
+        if (typeof provided === "string") dynamicContext = provided.trim();
+      } catch {
+        // Dynamic context is advisory; never fail a user turn on provider error.
+      }
+      if (this.turn !== turn) return;
+    }
     turn.invoke = this.bind?.(frame);
     turn.observed = true;
     turn.preparing = false;
     turn.asked = text;
-    for (const message of this.wire.text(
-      hint ? hint + "\n" + text : text,
-      data,
-    ))
-      this.send(message);
+    turn.context =
+      dynamicContext && dynamicContext !== this.setupContext
+        ? dynamicContext
+        : "";
+    const promptText = [turn.context, hint, text].filter(Boolean).join("\n");
+    for (const message of this.wire.text(promptText, data)) this.send(message);
   }
   // Only constrain the next tool call. A transcript never triggers input by itself.
   expect(turn, raw) {
@@ -530,7 +569,7 @@ class Gemini {
     turn.requestFrame = turn.requestVersion = undefined;
     this.expect(turn, turn.heard ?? turn.asked);
     const { hint, data } = view;
-    const text = hint ? hint + "\n" + turn.asked : turn.asked;
+    const text = [turn.context, hint, turn.asked].filter(Boolean).join("\n");
     for (const message of this.wire.text(text, data)) this.send(message);
   }
   renewIfIdle() {

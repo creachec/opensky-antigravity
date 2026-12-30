@@ -1176,6 +1176,86 @@ const korean = {
   "Sign in with Google": "Google로 로그인",
   "Signed in with Antigravity": "Antigravity에 로그인됨",
   "Use Antigravity": "Antigravity 사용",
+  "Opensky will drag in {app}.": "Opensky가 {app}에서 드래그합니다.",
+  "Opensky will drag on the screen.": "Opensky가 화면에서 드래그합니다.",
+  "Button: {button}": "버튼: {button}",
+  "Holding: {keys}": "누른 키: {keys}",
+  "Delete or modify files via {app} script?":
+    "{app} 스크립트로 파일을 삭제하거나 수정할까요?",
+  "Run script in {app}?": "{app}에서 스크립트를 실행할까요?",
+  "High-risk script — check carefully": "고위험 스크립트 — 주의해서 확인하세요",
+  "Undoable with Ctrl+Z": "Ctrl+Z로 실행 취소할 수 있음",
+  "Drag with {keys}?": "{keys}를 누른 채 드래그할까요?",
+  "Drag here?": "여기를 드래그할까요?",
+  "Middle-click here?": "여기를 가운데 버튼으로 클릭할까요?",
+  "Middle-click “{name}”?": "“{name}”을(를) 가운데 버튼으로 클릭할까요?",
+  "Invalid drag coordinates.": "드래그 좌표가 올바르지 않습니다.",
+  "Unsupported mouse button": "지원되지 않는 마우스 버튼입니다.",
+  "Unsupported modifier": "지원되지 않는 보조 키입니다.",
+  "Modifier mouse input is not supported on Hyprland.":
+    "Hyprland에서는 보조 키를 누른 마우스 입력을 지원하지 않습니다.",
+  "Drag is not supported on Hyprland.":
+    "Hyprland에서는 드래그를 지원하지 않습니다.",
+  Default: "기본값",
+  "Antigravity account": "Antigravity 계정",
+  "Thinking effort": "추론 강도",
+  "Helium · Medium is recommended": "Helium · 보통 권장",
+  Recommended: "추천",
+  "Account name (for example, Work)": "계정 이름(예: 업무)",
+  "Account name": "계정 이름",
+  "Choose which Antigravity account to use":
+    "사용할 Antigravity 계정을 선택하세요",
+  "Switch / Sign in": "전환 / 로그인",
+  "Add account": "계정 추가",
+  "Enter a name for the new account.": "새 계정의 이름을 입력하세요.",
+  "Creative apps": "크리에이티브 앱",
+  "After Effects and Premiere Pro": "After Effects 및 Premiere Pro",
+  "League of Legends coach": "League of Legends 코치",
+  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
+    "실시간 드래프트, 갱킹, 빌드 및 맵 코치(Helium 낮음과 크림슨 테마로 전환). 또는 “ligar modo lol”이라고 말하세요.",
+  "Live Bridge Connected": "라이브 브리지 연결됨",
+  "CLI Ready": "CLI 준비됨",
+  "Not installed": "설치되지 않음",
+  "Panel Needed": "패널 필요",
+  Installed: "설치됨",
+  "Update available": "업데이트 사용 가능",
+  "Installing…": "설치 중…",
+  "Reinstall Adobe Bridge": "Adobe 브리지 다시 설치",
+  "Install Adobe Bridge": "Adobe 브리지 설치",
+  "Restart After Effects or Premiere Pro to load the panel.":
+    "패널을 불러오려면 After Effects 또는 Premiere Pro를 다시 시작하세요.",
+  "Adobe Bridge (CEP)": "Adobe 브리지 (CEP)",
+  "Adobe scripts": "Adobe 스크립트",
+  "Ask every time": "매번 확인",
+  "Allow undoable edits": "실행 취소 가능한 편집 허용",
+  "Still asks before high-risk, file, delete, or render scripts.":
+    "고위험, 파일, 삭제 또는 렌더링 스크립트 실행 전에는 계속 확인합니다.",
+  "Default effort": "기본 강도",
+  Account: "계정",
+  Low: "낮음",
+  Medium: "보통",
+  High: "높음",
+  Extra: "최대",
+  "Middle-clicking…": "가운데 버튼 클릭 중…",
+  "Dragging…": "드래그 중…",
+  "Inspecting Adobe project…": "Adobe 프로젝트 확인 중…",
+  "Running Adobe script…": "Adobe 스크립트 실행 중…",
+  "High-risk": "고위험",
+  "Undoable (⌘Z)": "실행 취소 가능 (⌘Z)",
+  "Undoable (Ctrl+Z)": "실행 취소 가능 (Ctrl+Z)",
+  "Undoable with ⌘Z": "⌘Z로 실행 취소할 수 있음",
+  "Middle click is not supported on GNOME Wayland.":
+    "GNOME Wayland에서는 가운데 버튼 클릭을 지원하지 않습니다.",
+  "Modifier clicks are not supported on GNOME Wayland.":
+    "GNOME Wayland에서는 보조 키를 누른 클릭을 지원하지 않습니다.",
+  "Modifier scrolling is not supported on GNOME Wayland.":
+    "GNOME Wayland에서는 보조 키를 누른 스크롤을 지원하지 않습니다.",
+  "Horizontal scrolling is not supported on GNOME Wayland.":
+    "GNOME Wayland에서는 가로 스크롤을 지원하지 않습니다.",
+  "Dragging is not supported on GNOME Wayland.":
+    "GNOME Wayland에서는 드래그를 지원하지 않습니다.",
+  "League of Legends coach is read-only. Turn it off to control the desktop.":
+    "League of Legends 코치는 읽기 전용입니다. 데스크톱을 제어하려면 코치를 끄세요.",
 };
 
 const simplifiedChinese = {
@@ -2304,6 +2384,83 @@ const simplifiedChinese = {
   "Sign in with Google": "使用 Google 登录",
   "Signed in with Antigravity": "已登录 Antigravity",
   "Use Antigravity": "使用 Antigravity",
+  "Opensky will drag in {app}.": "Opensky 将在 {app} 中拖动。",
+  "Opensky will drag on the screen.": "Opensky 将在屏幕上拖动。",
+  "Button: {button}": "按键：{button}",
+  "Holding: {keys}": "按住：{keys}",
+  "Delete or modify files via {app} script?": "通过 {app} 脚本删除或修改文件？",
+  "Run script in {app}?": "在 {app} 中运行脚本？",
+  "High-risk script — check carefully": "高风险脚本 — 请仔细检查",
+  "Undoable with Ctrl+Z": "可用 Ctrl+Z 撤销",
+  "Drag with {keys}?": "按住 {keys} 拖动？",
+  "Drag here?": "在此拖动？",
+  "Middle-click here?": "用中键点按此处？",
+  "Middle-click “{name}”?": "用中键点按“{name}”？",
+  "Invalid drag coordinates.": "拖动坐标无效。",
+  "Unsupported mouse button": "不支持的鼠标按键",
+  "Unsupported modifier": "不支持的修饰键",
+  "Modifier mouse input is not supported on Hyprland.":
+    "Hyprland 不支持带修饰键的鼠标输入。",
+  "Drag is not supported on Hyprland.": "Hyprland 不支持拖动操作。",
+  Default: "默认",
+  "Antigravity account": "Antigravity 账户",
+  "Thinking effort": "思考强度",
+  "Helium · Medium is recommended": "Helium · 推荐选择“中”",
+  Recommended: "推荐",
+  "Account name (for example, Work)": "账户名称（例如：工作）",
+  "Account name": "账户名称",
+  "Choose which Antigravity account to use": "选择要使用的 Antigravity 账户",
+  "Switch / Sign in": "切换 / 登录",
+  "Add account": "添加账户",
+  "Enter a name for the new account.": "请输入新账户的名称。",
+  "Creative apps": "创意应用",
+  "After Effects and Premiere Pro": "After Effects 和 Premiere Pro",
+  "League of Legends coach": "League of Legends 教练",
+  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
+    "实时选人、Gank、出装与地图教练（切换至 Helium 低强度与绯红主题）。或者说“ligar modo lol”。",
+  "Live Bridge Connected": "实时桥接已连接",
+  "CLI Ready": "CLI 已就绪",
+  "Not installed": "未安装",
+  "Panel Needed": "需要面板",
+  Installed: "已安装",
+  "Update available": "有可用更新",
+  "Installing…": "正在安装…",
+  "Reinstall Adobe Bridge": "重新安装 Adobe 桥接",
+  "Install Adobe Bridge": "安装 Adobe 桥接",
+  "Restart After Effects or Premiere Pro to load the panel.":
+    "请重启 After Effects 或 Premiere Pro 以加载面板。",
+  "Adobe Bridge (CEP)": "Adobe 桥接 (CEP)",
+  "Adobe scripts": "Adobe 脚本",
+  "Ask every time": "每次询问",
+  "Allow undoable edits": "允许可撤销的编辑",
+  "Still asks before high-risk, file, delete, or render scripts.":
+    "在运行高风险、文件、删除或渲染脚本前仍会询问。",
+  "Default effort": "默认强度",
+  Account: "账户",
+  Low: "低",
+  Medium: "中",
+  High: "高",
+  Extra: "极高",
+  "Middle-clicking…": "正在中键点按…",
+  "Dragging…": "正在拖动…",
+  "Inspecting Adobe project…": "正在检查 Adobe 项目…",
+  "Running Adobe script…": "正在运行 Adobe 脚本…",
+  "High-risk": "高风险",
+  "Undoable (⌘Z)": "可撤销 (⌘Z)",
+  "Undoable (Ctrl+Z)": "可撤销 (Ctrl+Z)",
+  "Undoable with ⌘Z": "可用 ⌘Z 撤销",
+  "Middle click is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支持中键点按。",
+  "Modifier clicks are not supported on GNOME Wayland.":
+    "GNOME Wayland 不支持带修饰键的点按。",
+  "Modifier scrolling is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支持带修饰键的滚动。",
+  "Horizontal scrolling is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支持水平滚动。",
+  "Dragging is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支持拖动操作。",
+  "League of Legends coach is read-only. Turn it off to control the desktop.":
+    "League of Legends 教练为只读模式。关闭它即可控制桌面。",
 };
 
 const traditionalChinese = {
@@ -3433,17 +3590,1362 @@ const traditionalChinese = {
   "Sign in with Google": "使用 Google 登入",
   "Signed in with Antigravity": "已登入 Antigravity",
   "Use Antigravity": "使用 Antigravity",
+  "Opensky will drag in {app}.": "Opensky 將在 {app} 中拖曳。",
+  "Opensky will drag on the screen.": "Opensky 將在螢幕上拖曳。",
+  "Button: {button}": "按鍵：{button}",
+  "Holding: {keys}": "按住：{keys}",
+  "Delete or modify files via {app} script?":
+    "透過 {app} 指令碼刪除或修改檔案？",
+  "Run script in {app}?": "在 {app} 中執行指令碼？",
+  "High-risk script — check carefully": "高風險指令碼 — 請仔細檢查",
+  "Undoable with Ctrl+Z": "可用 Ctrl+Z 復原",
+  "Drag with {keys}?": "按住 {keys} 拖曳？",
+  "Drag here?": "在此拖曳？",
+  "Middle-click here?": "用中鍵點按此處？",
+  "Middle-click “{name}”?": "用中鍵點按「{name}」？",
+  "Invalid drag coordinates.": "拖曳座標無效。",
+  "Unsupported mouse button": "不支援的滑鼠按鍵",
+  "Unsupported modifier": "不支援的輔助鍵",
+  "Modifier mouse input is not supported on Hyprland.":
+    "Hyprland 不支援搭配輔助鍵的滑鼠輸入。",
+  "Drag is not supported on Hyprland.": "Hyprland 不支援拖曳操作。",
+  Default: "預設",
+  "Antigravity account": "Antigravity 帳號",
+  "Thinking effort": "思考強度",
+  "Helium · Medium is recommended": "Helium · 建議選擇「中」",
+  Recommended: "推薦",
+  "Account name (for example, Work)": "帳號名稱（例如：工作）",
+  "Account name": "帳號名稱",
+  "Choose which Antigravity account to use": "選擇要使用的 Antigravity 帳號",
+  "Switch / Sign in": "切換 / 登入",
+  "Add account": "新增帳號",
+  "Enter a name for the new account.": "請輸入新帳號的名稱。",
+  "Creative apps": "創意應用程式",
+  "After Effects and Premiere Pro": "After Effects 與 Premiere Pro",
+  "League of Legends coach": "League of Legends 教練",
+  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
+    "即時選角、Gank、出裝與地圖教練（切換至 Helium 低強度與緋紅主題）。或者說「ligar modo lol」。",
+  "Live Bridge Connected": "即時橋接已連線",
+  "CLI Ready": "CLI 已就緒",
+  "Not installed": "未安裝",
+  "Panel Needed": "需要面板",
+  Installed: "已安裝",
+  "Update available": "有可用更新",
+  "Installing…": "正在安裝…",
+  "Reinstall Adobe Bridge": "重新安裝 Adobe 橋接",
+  "Install Adobe Bridge": "安裝 Adobe 橋接",
+  "Restart After Effects or Premiere Pro to load the panel.":
+    "請重新啟動 After Effects 或 Premiere Pro 以載入面板。",
+  "Adobe Bridge (CEP)": "Adobe 橋接 (CEP)",
+  "Adobe scripts": "Adobe 指令碼",
+  "Ask every time": "每次詢問",
+  "Allow undoable edits": "允許可復原的編輯",
+  "Still asks before high-risk, file, delete, or render scripts.":
+    "在執行高風險、檔案、刪除或算圖指令碼前仍會詢問。",
+  "Default effort": "預設強度",
+  Account: "帳號",
+  Low: "低",
+  Medium: "中",
+  High: "高",
+  Extra: "極高",
+  "Middle-clicking…": "正在中鍵點按…",
+  "Dragging…": "正在拖曳…",
+  "Inspecting Adobe project…": "正在檢查 Adobe 專案…",
+  "Running Adobe script…": "正在執行 Adobe 指令碼…",
+  "High-risk": "高風險",
+  "Undoable (⌘Z)": "可復原 (⌘Z)",
+  "Undoable (Ctrl+Z)": "可復原 (Ctrl+Z)",
+  "Undoable with ⌘Z": "可用 ⌘Z 復原",
+  "Middle click is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支援中鍵點按。",
+  "Modifier clicks are not supported on GNOME Wayland.":
+    "GNOME Wayland 不支援搭配輔助鍵的點按。",
+  "Modifier scrolling is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支援搭配輔助鍵的捲動。",
+  "Horizontal scrolling is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支援水平捲動。",
+  "Dragging is not supported on GNOME Wayland.":
+    "GNOME Wayland 不支援拖曳操作。",
+  "League of Legends coach is read-only. Turn it off to control the desktop.":
+    "League of Legends 教練為唯讀模式。關閉它即可控制桌面。",
+};
+
+const portuguese = {
+  "Paused · Open the app in Wayland mode to type.":
+    "Pausado · Abra o aplicativo no modo Wayland para digitar.",
+  "Opensky checks one picture of your screen on this computer, then discards it.":
+    "O Opensky verifica uma captura da sua tela neste computador e depois a descarta.",
+  "Check screen": "Verificar tela",
+  "Replace text in “{name}”?": "Substituir o texto em “{name}”?",
+  "Choose an option for “{name}”?": "Escolher uma opção para “{name}”?",
+  "Inside “{scope}”.": "Dentro de “{scope}”.",
+  "Opensky couldn’t confirm the change. Check the page before continuing.":
+    "O Opensky não conseguiu confirmar a alteração. Verifique a página antes de continuar.",
+  "Open a site first. Type “open browser” followed by its https:// address.":
+    "Abra um site primeiro. Digite “open browser” seguido do endereço https://.",
+  "Keep one matching control in view and check its name.":
+    "Mantenha apenas um controle correspondente visível e verifique o nome dele.",
+  "The page changed. Check the control and try again.":
+    "A página mudou. Verifique o controle e tente novamente.",
+  "Check the browser command. Use one site and one visible control.":
+    "Verifique o comando do navegador. Use um site e um controle visível.",
+  "Couldn’t open this page. Check the site’s final https:// address.":
+    "Não foi possível abrir esta página. Verifique o endereço https:// final do site.",
+  "Learning · {count}/8": "Aprendendo · {count}/8",
+  "Saved {workflow}": "{workflow} salvo",
+  "Edit workflow…": "Editar fluxo de trabalho…",
+  "Draft discarded. Use up to eight supported steps.":
+    "Rascunho descartado. Use até oito etapas compatíveis.",
+  "Type workflow learning commands in the bar.":
+    "Digite os comandos de aprendizado de fluxo de trabalho na barra.",
+  "Workflow draft discarded.": "Rascunho do fluxo de trabalho descartado.",
+  "That name is taken. Change it or press Escape to discard the draft.":
+    "Esse nome já está em uso. Altere o nome ou pressione Esc para descartar o rascunho.",
+  "Couldn’t save the workflow. Check that Opensky can write to its data folder.":
+    "Não foi possível salvar o fluxo de trabalho. Verifique se o Opensky tem permissão de escrita na pasta de dados.",
+  "Check the name and steps. Use {{text}} for typing. Escape discards the draft.":
+    "Verifique o nome e as etapas. Use {{text}} para digitação. Esc descarta o rascunho.",
+  "Type commands, then “review workflow”. Text and clicks become placeholders. Escape discards the draft.":
+    "Digite os comandos e depois “review workflow”. Textos e cliques viram marcadores. Esc descarta o rascunho.",
+  "Other requests can share your screen with {service}.":
+    "Outros pedidos podem compartilhar sua tela com {service}.",
+  "Try a command like “scroll down” first.":
+    "Experimente primeiro um comando como “scroll down”.",
+  "Edit the command above. Enter saves it. Escape discards it.":
+    "Edite o comando acima. Enter salva. Esc descarta.",
+  "Type “review workflow” or “cancel workflow” first.":
+    "Digite “review workflow” ou “cancel workflow” primeiro.",
+  "Type “learn workflow” followed by a short name.":
+    "Digite “learn workflow” seguido de um nome curto.",
+  "Type browser commands in the bar.": "Digite comandos do navegador na barra.",
+  Cancelled: "Cancelado",
+  "Paused · Waiting for a new screen.": "Pausado · Aguardando uma nova tela.",
+  "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
+    "O Opensky concluiu a primeira parte, mas não consegue confirmar se terminou. Verifique a tela e peça o próximo passo.",
+  "Your voice and the screen with the active window go to {service} until you stop.":
+    "Sua voz e a tela com a janela ativa são enviadas para {service} até você parar.",
+  "Your voice and the screen with the active window go to {service} until you stop. This can cost money.":
+    "Sua voz e a tela com a janela ativa são enviadas para {service} até você parar. Isso pode gerar custos.",
+  "Your voice and screen go to {service} until you stop. This can cost money.":
+    "Sua voz e sua tela são enviadas para {service} até você parar. Isso pode gerar custos.",
+  "Encrypted on {computer}. Only ever sent to Google. On its free plan, Google may use what you send to improve its products.":
+    "Criptografada no {computer}. Enviada apenas para o Google. No plano gratuito, o Google pode usar o que você envia para melhorar seus produtos.",
+  "Checking for updates…": "Verificando atualizações…",
+  "Opensky is up to date": "O Opensky está atualizado",
+  "You’re running {version}. No newer compatible download is available.":
+    "Você está usando a versão {version}. Não há nenhuma atualização compatível disponível.",
+  "Opensky {version} is available": "Opensky {version} está disponível",
+  "Current version {version}. Download the update now? You’ll choose when to restart.":
+    "Versão atual {version}. Baixar a atualização agora? Você escolhe quando reiniciar.",
+  "Current version {version}. Open the release page to update this installation manually.":
+    "Versão atual {version}. Abra a página de lançamentos para atualizar esta instalação manualmente.",
+  "Update downloaded": "Atualização baixada",
+  "Stop what Opensky is doing, then check for updates again to restart.":
+    "Pare o que o Opensky está fazendo e verifique atualizações novamente para reiniciar.",
+  "Opensky {version} is ready": "Opensky {version} está pronto",
+  "A session is active": "Há uma sessão ativa",
+  "Stop the session before restarting.": "Encerre a sessão antes de reiniciar.",
+  "Couldn’t complete the update": "Não foi possível concluir a atualização",
+  "Check your connection or download a release from GitHub.":
+    "Verifique sua conexão ou baixe uma versão no GitHub.",
+  "Download update": "Baixar atualização",
+  "View release": "Ver versão",
+  "View releases": "Ver versões",
+  "ChatGPT isn’t connected yet": "O ChatGPT ainda não está conectado",
+  "Nothing has changed. You can try again or choose another way.":
+    "Nada foi alterado. Você pode tentar novamente ou escolher outra opção.",
+  "Sign in": "Entrar",
+  "Choose another way": "Escolher outro jeito",
+  "Add the ChatGPT connector": "Adicionar o conector do ChatGPT",
+  "A small helper from OpenAI": "Um pequeno auxiliar da OpenAI",
+  "Opens in your browser": "Abre no seu navegador",
+  "Pick the best model on your plan": "Escolher o melhor modelo do seu plano",
+  "Needs to see the screen and answer quickly":
+    "Precisa ver a tela e responder rapidamente",
+  "Connecting ChatGPT": "Conectando o ChatGPT",
+  "Opensky handles each of these for you.":
+    "O Opensky cuida de cada etapa para você.",
+  "{done} of {total} MB": "{done} de {total} MB",
+  "{done} of {total} GB": "{done} de {total} GB",
+  Added: "Adicionado",
+  "ChatGPT is ready": "O ChatGPT está pronto",
+  "Opensky keeps {model}. You can change it in Settings.":
+    "O Opensky mantém {model}. Você pode alterar nas Configurações.",
+  "Opensky picked {model}. You can change it in Settings.":
+    "O Opensky escolheu {model}. Você pode alterar nas Configurações.",
+  "Enough memory": "Memória suficiente",
+  "Enough storage": "Armazenamento suficiente",
+  "Good at questions and simple steps. ChatGPT does better at longer tasks.":
+    "Bom para perguntas e etapas simples. O ChatGPT se sai melhor em tarefas mais longas.",
+  Download: "Baixar",
+  "Private on {computer}": "Privado no {computer}",
+  "Your screen and voice stay here. Works offline once downloaded.":
+    "Sua tela e sua voz ficam aqui. Funciona offline após o download.",
+  "Needs {size} GB": "Precisa de {size} GB",
+  "Needs {size} GB free": "Precisa de {size} GB livres",
+  "Free {size} GB, then check again": "Libere {size} GB e verifique novamente",
+  "{size} GB free": "{size} GB livres",
+  "Continue while it downloads": "Continuar enquanto baixa",
+  Checking: "Verificando",
+  "The download stopped. What’s here is kept. Check your internet connection, then carry on.":
+    "O download foi interrompido. O que já foi baixado foi mantido. Verifique sua conexão com a internet e continue.",
+  "Opensky couldn’t verify the server’s certificate. Check this computer’s clock, or ask whoever runs your network.":
+    "O Opensky não conseguiu verificar o certificado do servidor. Confira o relógio deste computador ou fale com o administrador da rede.",
+  "Check again": "Verificar novamente",
+  Resume: "Retomar",
+  "This needs the Opensky app for macOS or Windows. Connect Ollama or another server instead.":
+    "Isso precisa do aplicativo Opensky para macOS ou Windows. Conecte o Ollama ou outro servidor.",
+  "This model needs more memory than {computer} has. ChatGPT or an API key works well here.":
+    "Este modelo precisa de mais memória do que o {computer} tem. O ChatGPT ou uma chave de API funcionam bem aqui.",
+  "Paste a key": "Colar uma chave",
+  "Checking…": "Verificando…",
+  "Not accepted": "Não aceita",
+  "Encrypted on {computer}. Only ever sent to {service}, never to Opensky.":
+    "Criptografada no {computer}. Enviada apenas para {service}, nunca para o Opensky.",
+  "Encrypted on {computer}. Only ever sent to the service it belongs to.":
+    "Criptografada no {computer}. Enviada apenas para o serviço ao qual pertence.",
+  "A few services use keys like this. Which one is yours from?":
+    "Alguns serviços usam chaves como esta. De qual serviço é a sua?",
+  "Opensky doesn’t recognize this key. It works with keys from":
+    "O Opensky não reconhece esta chave. Ele funciona com chaves de",
+  "Works with keys from these. Choose one to get a key.":
+    "Funciona com chaves destes serviços. Escolha um para obter uma chave.",
+  "Paste your API key": "Cole sua chave de API",
+  "Opensky works out who it’s from and suggests a model. You’ll find more in Settings.":
+    "O Opensky identifica o serviço e sugere um modelo. Você encontra mais opções nas Configurações.",
+  "Server address": "Endereço do servidor",
+  "Enter a base URL like https://gateway.example.com/v1 without credentials, a query or a fragment.":
+    "Informe uma URL base como https://gateway.example.com/v1 sem credenciais, parâmetros ou fragmentos.",
+  "Use an address that starts with https://. Without it, only servers on your own network are allowed.":
+    "Use um endereço que comece com https://. Sem isso, apenas servidores na sua própria rede são permitidos.",
+  "Enter the base URL without repeated /chat/completions paths.":
+    "Informe a URL base sem repetir o caminho /chat/completions.",
+  "Key, only if your server needs one":
+    "Chave, apenas se o seu servidor exigir",
+  Connect: "Conectar",
+  "This address isn’t encrypted. Fine at home, but others on a shared network could see what’s sent.":
+    "Este endereço não é criptografado. Tudo bem em casa, mas outras pessoas em uma rede compartilhada podem ver o que é enviado.",
+  "Your screen and requests go only to this address. Voice stays on {computer}.":
+    "Sua tela e seus pedidos vão apenas para este endereço. A voz fica no {computer}.",
+  Connecting: "Conectando",
+  Testing: "Testando",
+  Connected: "Conectado",
+  "Can see your screen. Passed a quick test.":
+    "Consegue ver sua tela. Passou no teste rápido.",
+  "Can’t see pictures, so it can’t help on screen.":
+    "Não consegue ver imagens, então não pode ajudar na tela.",
+  "Not tested yet.": "Ainda não testado.",
+  "No answer from this address.": "Sem resposta deste endereço.",
+  "No answer": "Sem resposta",
+  "Not connected": "Não conectado",
+  "Nothing answered there. Check that the server is on, allows connections from other computers, and is on the same network.":
+    "Nada respondeu nesse endereço. Verifique se o servidor está ligado, aceita conexões de outros computadores e está na mesma rede.",
+  "Anything that speaks the OpenAI API works, like Ollama, LM Studio or vLLM.":
+    "Qualquer servidor compatível com a OpenAI API funciona, como Ollama, LM Studio ou vLLM.",
+  "Off. Opensky can explain and point, but can’t click.":
+    "Desativado. O Opensky pode explicar e apontar, mas não pode clicar.",
+  "Off. Opensky can’t find things on your screen.":
+    "Desativado. O Opensky não consegue encontrar elementos na sua tela.",
+  "Continue for now": "Continuar por enquanto",
+  "Open System Settings": "Abrir Ajustes do Sistema",
+  "Choose a screen": "Escolher uma tela",
+  "Screen to share until you quit": "Tela a compartilhar até você sair",
+  "Main screen": "Tela principal",
+  "The screen I’m using": "A tela que estou usando",
+  "Follows the window you work in": "Acompanha a janela em que você trabalha",
+  "Screen {number}": "Tela {number}",
+  "Choose a screen in Settings → More.":
+    "Escolha uma tela em Configurações → Mais.",
+  "Paused · Click the window on the shared screen, then carry on.":
+    "Pausado · Clique na janela na tela compartilhada e depois continue.",
+  "Click the window you want to use, then choose Carry on.":
+    "Clique na janela que deseja usar e depois escolha Continuar.",
+  "Click the window you want to use on {screen}, then choose Carry on.":
+    "Clique na janela que deseja usar em {screen} e depois escolha Continuar.",
+  "Open it from the tray": "Abra pela bandeja",
+  "Open it from the menu bar": "Abra pela barra de menus",
+  "Other apps already use the usual shortcuts. You can choose your own keys in Settings.":
+    "Outros aplicativos já usam os atalhos comuns. Você pode escolher suas próprias teclas nas Configurações.",
+  "Call it from anywhere": "Chame de qualquer lugar",
+  "Press {keys} together.": "Pressione {keys} ao mesmo tempo.",
+  "Try it for real": "Teste na prática",
+  "Press Shift+Tab for {button}.": "Pressione Shift+Tab para {button}.",
+  "Follow the panel on your desktop.": "Siga o painel na sua área de trabalho.",
+  "Voice through {service}": "Voz via {service}",
+  "Voice on {computer}": "Voz no {computer}",
+  "Voice is off.": "A voz está desativada.",
+  "No AI yet.": "Nenhuma IA ainda.",
+  "Screen access": "Acesso à tela",
+  "Screen access is off.": "O acesso à tela está desativado.",
+  "Opensky is ready": "O Opensky está pronto",
+  "Press {keys} whenever you need it. It’s also in your menu bar and Dock.":
+    "Pressione {keys} sempre que precisar. Ele também está na barra de menus e no Dock.",
+  "Press {keys} whenever you need it. It’s also in your tray and taskbar.":
+    "Pressione {keys} sempre que precisar. Ele também está na bandeja e na barra de tarefas.",
+  "Open it from the tray whenever you need it.":
+    "Abra pela bandeja sempre que precisar.",
+  "Open it from the menu bar whenever you need it.":
+    "Abra pela barra de menus sempre que precisar.",
+  "Start using Opensky": "Começar a usar o Opensky",
+  "Voice couldn’t start. You can skip this and type, then try again later.":
+    "A voz não pôde iniciar. Você pode pular esta etapa, digitar e tentar novamente depois.",
+  "Heard {words}. Now try {phrase}.": "Ouvi {words}. Agora tente {phrase}.",
+  "It heard you": "Ele ouviu você",
+  "That happened on {computer}. The sound was never saved or sent.":
+    "Isso aconteceu no {computer}. O áudio nunca foi salvo nem enviado.",
+  "There it is": "Aí está",
+  "Same keys to hide it. You can pick a different shortcut in Settings.":
+    "As mesmas teclas ocultam a barra. Você pode escolher outro atalho nas Configurações.",
+  "No answer, so Opensky stopped": "Sem resposta, então o Opensky parou",
+  Stopped: "Parado",
+  "Opensky waits 24 seconds, then cancels to be safe.":
+    "O Opensky aguarda 24 segundos e depois cancela por segurança.",
+  "Everything is still as it was, in case you cancelled by accident.":
+    "Tudo continua como estava, caso você tenha cancelado por engano.",
+  Discard: "Descartar",
+  "Ask me again": "Perguntar novamente",
+  "Did that work?": "Isso funcionou?",
+  "Opensky couldn’t confirm the result. It stopped to avoid a second click.":
+    "O Opensky não conseguiu confirmar o resultado e parou para evitar um segundo clique.",
+  "Look again": "Olhar novamente",
+  "Getting Opensky {version}": "Baixando o Opensky {version}",
+  "It restarts in a few seconds and keeps your settings.":
+    "Ele reinicia em alguns segundos e mantém suas configurações.",
+  Restart: "Reiniciar",
+  "Setup isn’t finished": "A configuração não foi concluída",
+  "Some access is off": "Alguns acessos estão desativados",
+  "Moving the mouse": "Movendo o mouse",
+  Clicking: "Clicando",
+  Typing: "Digitando",
+  "Pressing keys": "Pressionando teclas",
+  Scrolling: "Rolando",
+  "Taking a screenshot": "Capturando a tela",
+  Recording: "Gravando",
+  Thinking: "Pensando",
+  "Checking the result": "Verificando o resultado",
+  "Connecting to ChatGPT": "Conectando ao ChatGPT",
+  "There isn’t enough free space for the ChatGPT connector.":
+    "Não há espaço livre suficiente para o conector do ChatGPT.",
+  "The ChatGPT connector didn’t arrive intact, so Opensky threw it away. Try again.":
+    "O conector do ChatGPT chegou corrompido, então o Opensky o descartou. Tente novamente.",
+  "The ChatGPT connector couldn’t be downloaded. Check your internet connection.":
+    "Não foi possível baixar o conector do ChatGPT. Verifique sua conexão com a internet.",
+  "Unexpected sign-in location.": "Endereço de login inesperado.",
+  "Sign-in timed out. Try again.":
+    "O tempo limite de login expirou. Tente novamente.",
+  "Sign-in was cancelled.": "O login foi cancelado.",
+  "Sign-in cancelled.": "Login cancelado.",
+  "Turn on Voice first.": "Ative a Voz primeiro.",
+  "That setting couldn’t be changed.":
+    "Não foi possível alterar essa configuração.",
+  "Opensky couldn’t see the screen.": "O Opensky não conseguiu ver a tela.",
+  "Opensky couldn’t see the screen. Check screen capture in Windows Settings.":
+    "O Opensky não conseguiu ver a tela. Verifique a captura de tela nas Configurações do Windows.",
+  "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.":
+    "O Opensky ainda não consegue transformar este idioma em texto neste computador. Digite ou escolha outro idioma.",
+  "Your plan has no model that can see the screen yet.":
+    "Seu plano ainda não tem um modelo que consiga ver a tela.",
+  "None of its models can see pictures. Load one that can, or type its name.":
+    "Nenhum dos modelos dele consegue ver imagens. Carregue um que consiga ou digite o nome dele.",
+  "Couldn’t reach {service}. Check your internet connection, then try again.":
+    "Não foi possível acessar {service}. Verifique sua conexão com a internet e tente novamente.",
+  "{service} didn’t accept this key. Copy the whole key and try again.":
+    "{service} não aceitou esta chave. Copie a chave inteira e tente novamente.",
+  "{service} accepted the key, but the account is out of credit or over its limit.":
+    "{service} aceitou a chave, mas a conta está sem créditos ou acima do limite.",
+  "{service} isn’t answering. Try again soon.":
+    "{service} não está respondendo. Tente novamente em breve.",
+  "{service} didn’t accept the request. Check your access or try again.":
+    "{service} não aceitou a solicitação. Verifique seu acesso ou tente novamente.",
+  "This key can’t use that model. Choose another one.":
+    "Esta chave não pode usar esse modelo. Escolha outro.",
+  "This server needs a key, or didn’t accept the one you entered.":
+    "Este servidor precisa de uma chave ou não aceitou a que você informou.",
+  "This server didn’t list any models. Load one, or type its name.":
+    "Este servidor não listou nenhum modelo. Carregue um ou digite o nome dele.",
+  "Model name, if it isn’t listed": "Nome do modelo, se não estiver na lista",
+  "The server didn’t accept “{name}”. Check the name.":
+    "O servidor não aceitou “{name}”. Verifique o nome.",
+  "“{name}” didn’t give a usable answer. Check the name, or try another model.":
+    "“{name}” não retornou uma resposta utilizável. Verifique o nome ou tente outro modelo.",
+  "That model name can’t be used.": "Esse nome de modelo não pode ser usado.",
+  "It answers, but may not see pictures.":
+    "Responde, mas pode não conseguir ver imagens.",
+  "Sees your screen well, and answers quickly.":
+    "Vê sua tela muito bem e responde rápido.",
+  "Sees your screen well. Billed separately from ChatGPT.":
+    "Vê sua tela muito bem. Cobrado separadamente do ChatGPT.",
+  "Better at long tasks. Costs more.": "Melhor em tarefas longas. Custa mais.",
+  "Hears you directly, so your voice goes to OpenAI.":
+    "Ouve você diretamente, então sua voz vai para a OpenAI.",
+  "Follows along live. Your voice and screen go to Google.":
+    "Acompanha ao vivo. Sua voz e sua tela vão para o Google.",
+  "The earlier version. Also hears you directly.":
+    "A versão anterior. Também ouve você diretamente.",
+  "Your voice stays on this computer.": "Sua voz fica neste computador.",
+  "Anthropic’s small, quick model.": "Modelo pequeno e rápido da Anthropic.",
+  "Google’s quick model.": "Modelo rápido do Google.",
+  "Your voice and screen go to OpenRouter and Google.":
+    "Sua voz e sua tela vão para o OpenRouter e o Google.",
+  "Quick, and sees your screen well.": "Rápido e vê sua tela muito bem.",
+  "Better at long tasks. Uses more of your plan.":
+    "Melhor em tarefas longas. Consome mais do seu plano.",
+  "The most capable. Uses the most of your plan.":
+    "O mais capaz. Consome mais do seu plano.",
+  "Your server": "Seu servidor",
+  "On-device AI": "IA no dispositivo",
+  "Use another AI": "Usar outra IA",
+  "Opensky can’t hear you": "O Opensky não consegue ouvir você",
+  "Check that the microphone is on and that Opensky may use it. You can still type.":
+    "Verifique se o microfone está ligado e se o Opensky tem permissão para usá-lo. Você ainda pode digitar.",
+  "Opensky isn’t allowed to click": "O Opensky não tem permissão para clicar",
+  "Turn on “Click and type” and Opensky will finish this for you.":
+    "Ative “Clicar e digitar” e o Opensky concluirá isso para você.",
+  "Windows blocked this step": "O Windows bloqueou esta etapa",
+  "An app running as administrator or a security program can cause this. Check the result and finish this step before you carry on.":
+    "Um aplicativo em execução como administrador ou um programa de segurança pode causar isso. Verifique o resultado e conclua esta etapa antes de continuar.",
+  "ChatGPT needs a newer connector":
+    "O ChatGPT precisa de um conector mais recente",
+  "The one on {computer} is too old for this model. Opensky adds its own and leaves yours as it is.":
+    "O conector no {computer} é antigo demais para este modelo. O Opensky instala o próprio e mantém o seu como está.",
+  "Add it": "Adicionar",
+  "This model needs a newer ChatGPT connector. Press Switch, then ChatGPT, and Opensky adds it.":
+    "Este modelo precisa de um conector do ChatGPT mais recente. Pressione Trocar, depois ChatGPT, e o Opensky o adiciona.",
+  "ChatGPT needs you to sign in": "O ChatGPT precisa que você faça login",
+  "Sign in to carry on. Your settings are still here.":
+    "Entre para continuar. Suas configurações continuam salvas.",
+  "You’ve reached your {service} limit": "Você atingiu seu limite em {service}",
+  "It comes back when your plan resets. Quick commands still work.":
+    "Volta a funcionar quando seu plano renovar. Comandos rápidos continuam funcionando.",
+  "Upgrade your plan or add credits with ChatGPT, or use another AI. Quick commands still work.":
+    "Faça upgrade do seu plano, adicione créditos no ChatGPT ou use outra IA. Comandos rápidos continuam funcionando.",
+  "ChatGPT refused the request. It may not be available in your location or on your account.":
+    "O ChatGPT recusou a solicitação. Ele pode não estar disponível na sua região ou na sua conta.",
+  "Your server reached its limit": "Seu servidor atingiu o limite",
+  "Check your credit there, or try again soon. Quick commands still work.":
+    "Verifique seus créditos lá ou tente novamente em breve. Comandos rápidos continuam funcionando.",
+  "Check your credit with {service}, or try again soon. Quick commands still work.":
+    "Verifique seus créditos em {service} ou tente novamente em breve. Comandos rápidos continuam funcionando.",
+  "{service} didn’t accept your key": "{service} não aceitou sua chave",
+  "It may have been deleted or replaced. Paste a new one to carry on.":
+    "Ela pode ter sido excluída ou substituída. Cole uma nova para continuar.",
+  "Paste a new key": "Colar nova chave",
+  "Can’t reach {service}": "Não foi possível acessar {service}",
+  "Check your internet connection. Quick commands like “Scroll down” still work.":
+    "Verifique sua conexão com a internet. Comandos rápidos como “Role para baixo” continuam funcionando.",
+  "The AI sent something Opensky can’t use. Try again, or use another AI.":
+    "A IA enviou algo que o Opensky não consegue usar. Tente novamente ou escolha outra IA.",
+  "The AI used the same ID for two tool calls. Opensky stopped so nothing happens twice. Check your server, or use another AI.":
+    "A IA usou o mesmo ID em duas chamadas de ferramenta. O Opensky parou para nada acontecer duas vezes. Verifique seu servidor ou use outra IA.",
+  "Opensky can’t do one of these steps. Say it another way, or use another AI.":
+    "O Opensky não consegue executar uma dessas etapas. Diga de outro jeito ou use outra IA.",
+  "Your server isn’t answering": "Seu servidor não está respondendo",
+  "Check that {service} is open on {computer}.":
+    "Verifique se {service} está aberto no {computer}.",
+  "Check that it’s on and on the same network as {computer}.":
+    "Verifique se ele está ligado e na mesma rede que o {computer}.",
+  "The model isn’t here yet": "O modelo ainda não está pronto",
+  "The download needs to finish first. Quick commands already work.":
+    "O download precisa terminar primeiro. Comandos rápidos já funcionam.",
+  "Open the download": "Abrir download",
+  "The model on {computer} stopped": "O modelo no {computer} parou",
+  "Closing other large apps can help. Quick commands still work.":
+    "Fechar outros aplicativos pesados pode ajudar. Comandos rápidos continuam funcionando.",
+  "Not sent": "Não enviado",
+  "Not paid": "Não pago",
+  "Nothing deleted": "Nada excluído",
+  "Nothing moved": "Nada movido",
+  "Not recorded": "Não gravado",
+  "Not run": "Não executado",
+  "“Turn on dark mode”": "“Ative o modo escuro”",
+  "Turn on dark mode": "Ative o modo escuro",
+  "Dark mode is on": "O modo escuro está ativado",
+  "Changes a setting without the hunt.":
+    "Muda uma configuração sem você precisar procurar.",
+  "“Where do I turn on captions?”": "“Onde ativo as legendas?”",
+  "Points to it on your screen.": "Aponta para o lugar certo na sua tela.",
+  "“Where did I go over budget?”": "“Onde eu passei do orçamento?”",
+  "Where did I go over budget?": "Onde eu passei do orçamento?",
+  "Groceries and eating out": "Mercado e restaurantes",
+  "Reads the sheet in front of you and explains it.":
+    "Lê a planilha na sua frente e explica tudo.",
+  "“Put my screenshots in a folder”":
+    "“Coloque minhas capturas de tela em uma pasta”",
+  "Put my screenshots in a folder":
+    "Coloque minhas capturas de tela em uma pasta",
+  "Moved 9 screenshots": "9 capturas de tela movidas",
+  "Tidies up, and checks before it moves anything.":
+    "Organiza tudo e confirma antes de mover qualquer arquivo.",
+  "“Fill in this form from the PDF”": "“Preencha este formulário usando o PDF”",
+  "Copies details from one window to another.":
+    "Copia informações de uma janela para outra.",
+  "“What does this error mean?”": "“O que significa este erro?”",
+  "Tells you in plain words, and what to do next.":
+    "Explica em palavras simples e diz o que fazer em seguida.",
+  "You’re in control": "Você está no controle",
+  "Say or press Stop at any time to end what Opensky is doing.":
+    "Diga ou pressione Parar a qualquer momento para encerrar o que o Opensky está fazendo.",
+  "Some access is still off": "Alguns acessos ainda estão desativados",
+  "You can turn it on now, or carry on and do it later.":
+    "Você pode ativar agora ou continuar e fazer isso depois.",
+  "Let Opensky help on screen": "Deixe o Opensky ajudar na tela",
+  "macOS asks you to allow two things. Drag Opensky into each list and you’re done.":
+    "O macOS pede duas permissões. Arraste o Opensky para cada lista e pronto.",
+  "Your desktop asks once. Pick a screen, turn on remote interaction, then press Share.":
+    "Sua área de trabalho pergunta uma vez. Escolha uma tela, ative a interação remota e clique em Compartilhar.",
+  "This one happens on your real computer, and it’s easy to undo.":
+    "Isso acontece de verdade no seu computador e é fácil de desfazer.",
+  "Ask to switch it back whenever you like.":
+    "Peça para voltar ao normal quando quiser.",
+  "How do I make text bigger?": "Como aumento o tamanho do texto?",
+  "Ask how, and it shows you where to click.":
+    "Pergunte como fazer e ele mostra onde clicar.",
+  "Click it yourself, or ask Opensky to do it.":
+    "Clique você mesmo ou peça para o Opensky fazer isso.",
+  "Before it moves, sends or buys anything, it checks with you.":
+    "Antes de mover, enviar ou comprar qualquer coisa, ele confirma com você.",
+  "That’s all it takes": "É só isso",
+  "Opensky always asks before a step like that.":
+    "O Opensky sempre pergunta antes de uma etapa como essa.",
+  "Menu bar": "Barra de menus",
+  Dock: "Dock",
+  Tray: "Bandeja",
+  Taskbar: "Barra de tarefas",
+  "Any page": "Qualquer página",
+  "Any app": "Qualquer aplicativo",
+  "Any keys": "Quaisquer teclas",
+  "Where you’re typing": "Onde você estiver digitando",
+  "Then “Click 6”": "Depois, “Click 6”",
+  "Then the name of a row": "Depois, o nome de uma opção",
+  "Say a name you see, or “Close”.":
+    "Diga um nome que aparece na tela ou “Fechar”.",
+  "Say “Turn off” and the name.": "Diga “Desativar” e o nome.",
+  "To the clipboard": "Para a área de transferência",
+  "Seconds of video": "Segundos de vídeo",
+  "The local model isn’t part of this version of Opensky.":
+    "O modelo local não faz parte desta versão do Opensky.",
+  "I couldn’t locate that control.": "Não consegui localizar esse controle.",
+  "Ask a follow-up…": "Faça outra pergunta…",
+  Send: "Enviar",
+  "That didn’t work": "Isso não funcionou",
+  OK: "OK",
+  "Recording, {now} of {total}": "Gravando, {now} de {total}",
+  Answer: "Resposta",
+  Answering: "Respondendo",
+  "Press + below the list, then choose Opensky. Finder shows where it is.":
+    "Clique em + abaixo da lista e escolha o Opensky. O Finder mostra onde ele está.",
+  "Drag Opensky into the list": "Arraste o Opensky para a lista",
+  "This turns on “Click and type”. Your Mac may ask for Touch ID.":
+    "Isso ativa “Clicar e digitar”. Seu Mac pode pedir o Touch ID.",
+  "This turns on “See your screen”. If your Mac offers “Quit & Reopen”, choose it.":
+    "Isso ativa “Ver sua tela”. Se o Mac oferecer “Encerrar e Reabrir”, escolha essa opção.",
+  "Not now": "Agora não",
+  "Add Opensky to the list": "Adicionar o Opensky à lista",
+  "A key is still held down. Press Ctrl, Shift and Alt once, then choose Carry on.":
+    "Uma tecla continua pressionada. Pressione Ctrl, Shift e Alt uma vez e escolha Continuar.",
+  "Paused. You took over.": "Pausado. Você assumiu o controle.",
+  Paused: "Pausado",
+  "Carry on": "Continuar",
+  Later: "Depois",
+  "You can keep working.": "Você pode continuar trabalhando.",
+  "Opensky asks again": "O Opensky volta a perguntar",
+  "Opensky asks less now": "O Opensky pergunta menos agora",
+  "It checks with you only when it matters, like before paying or deleting. You can go back to approving every step.":
+    "Ele confirma com você apenas no que importa, como antes de pagar ou excluir. Você pode voltar a aprovar cada etapa.",
+  "You switched AI, so it checks with you before anything that matters.":
+    "Você trocou de IA, então ele confirma com você antes de qualquer ação importante.",
+  Change: "Alterar",
+  Ready: "Pronto",
+  "Finish setup": "Concluir configuração",
+  "Turn on microphone": "Ativar microfone",
+  "Turn on access": "Ativar acesso",
+  "Stopped. Press Esc again to hide.":
+    "Parado. Pressione Esc novamente para ocultar.",
+  "Opening {name}": "Abrindo {name}",
+  "Saved to Movies": "Salvo na pasta Filmes",
+  "Saved to Videos": "Salvo na pasta Vídeos",
+  "Choose a connection in Settings and save before sharing your screen.":
+    "Escolha uma conexão nas Configurações e salve antes de compartilhar sua tela.",
+  "Didn’t catch that. Try again?": "Não entendi. Pode repetir?",
+  "Connecting to {service}": "Conectando a {service}",
+  "Voice couldn’t start": "A voz não pôde iniciar",
+  "Type instead": "Digitar em vez disso",
+  "Try again": "Tentar novamente",
+  "Looking at your screen": "Olhando sua tela",
+  "Couldn’t find that on your screen.":
+    "Não foi possível encontrar isso na sua tela.",
+  "Ask Opensky": "Pergunte ao Opensky",
+  "Stop listening": "Parar de ouvir",
+  "Settings…": "Configurações…",
+  "Check for updates": "Verificar atualizações",
+  "this Mac": "seu Mac",
+  "this PC": "seu PC",
+  "this computer": "seu computador",
+  Automatic: "Automático",
+  "Turned off by whoever manages this computer":
+    "Desativado por quem administra este computador",
+  Help: "Ajuda",
+  "Turn on": "Ativar",
+  On: "Ativado",
+  Off: "Desativado",
+  "To hear you": "Para ouvir você",
+  "Click and type": "Clicar e digitar",
+  "Only when you ask for something": "Apenas quando você pedir algo",
+  "See your screen": "Ver sua tela",
+  "To find the right button": "Para encontrar o botão certo",
+  "To find the right button, and to check its work":
+    "Para encontrar o botão certo e conferir o resultado",
+  "Not set up yet": "Ainda não configurado",
+  "Signed in": "Conectado",
+  "On {computer}": "No {computer}",
+  "Key from {variable}": "Chave de {variable}",
+  "Key saved on {computer}": "Chave salva no {computer}",
+  "Your AI": "Sua IA",
+  Voice: "Voz",
+  "Heard by {service}": "Ouvido por {service}",
+  "Turned into text on {computer}": "Transformado em texto no {computer}",
+  "Ask before": "Perguntar antes",
+  Access: "Acesso",
+  "Something is off": "Algo está desativado",
+  "Everything is on": "Tudo está ativado",
+  Shortcut: "Atalho",
+  "Not set": "Não definido",
+  "Show Opensky in": "Mostrar o Opensky em",
+  Both: "Ambos",
+  "Open at login": "Abrir ao iniciar sessão",
+  More: "Mais",
+  "Version {version}": "Versão {version}",
+  "The one you chose": "O que você escolheu",
+  Switch: "Trocar",
+  "Switch AI": "Trocar IA",
+  Suggested: "Sugerido",
+  "More models": "Mais modelos",
+  Speed: "Velocidade",
+  "Fast uses more of your plan": "O modo Rápido consome mais do seu plano",
+  Normal: "Normal",
+  Fast: "Rápido",
+  "Live conversation": "Conversa ao vivo",
+  "Your voice and screen go to {service} while you talk":
+    "Sua voz e sua tela são enviadas para {service} enquanto você fala",
+  "Follows along as you talk. Costs more.":
+    "Acompanha enquanto você fala. Custa mais.",
+  "Looking…": "Procurando…",
+  "Search models": "Pesquisar modelos",
+  "Nothing found. Try another name.": "Nada encontrado. Tente outro nome.",
+  "Nothing found. Only models that can see are listed.":
+    "Nada encontrado. Apenas modelos que enxergam a tela são listados.",
+  "Uses the plan you already have": "Usa o plano que você já tem",
+  "Private and free. One 1.9 GB download.":
+    "Privado e gratuito. Um download de 1,9 GB.",
+  "API key": "Chave de API",
+  "OpenAI, Google, OpenRouter, Vercel and more":
+    "OpenAI, Google, OpenRouter, Vercel e mais",
+  "OpenAI, Google, OpenRouter, Vercel and more.":
+    "OpenAI, Google, OpenRouter, Vercel e mais.",
+  "Your own server": "Seu próprio servidor",
+  "On your network or online": "Na sua rede ou online",
+  "Your current AI stays connected until the new one works.":
+    "Sua IA atual continua conectada até a nova funcionar.",
+  "Say it instead of typing": "Fale em vez de digitar",
+  "You can still type": "Você ainda pode digitar",
+  "Start listening when Opensky opens":
+    "Começar a ouvir quando o Opensky abrir",
+  "Start with “Hey Opensky”": "Iniciar com “Hey Opensky”",
+  "Say it to begin without touching anything":
+    "Fale para começar sem tocar em nada",
+  "The microphone stays on. Only {computer} listens for it.":
+    "O microfone fica ligado. Apenas o {computer} escuta o comando.",
+  "Waiting for “Hey Opensky”": "Aguardando “Hey Opensky”",
+  "{service} hears you directly while you talk.":
+    "{service} ouve você diretamente enquanto você fala.",
+  "Turn speech into text on {computer}":
+    "Transformar fala em texto no {computer}",
+  "The sound is never saved or sent": "O áudio nunca é salvo nem enviado",
+  "Off. ChatGPT hears you directly.":
+    "Desativado. O ChatGPT ouve você diretamente.",
+  "Off. This ChatGPT model can’t hear you.":
+    "Desativado. Este modelo do ChatGPT não consegue ouvir você.",
+  "This ChatGPT model can’t hear you":
+    "Este modelo do ChatGPT não consegue ouvir você",
+  "Choose another model": "Escolher outro modelo",
+  "{model} can hear you": "{model} consegue ouvir você",
+  "This ChatGPT model can’t hear you. Choose another model, or turn speech into text on this computer.":
+    "Este modelo do ChatGPT não consegue ouvir você. Escolha outro modelo ou ative a transcrição de fala neste computador.",
+  "Speech is turned into text on {computer}. The sound is never saved or sent.":
+    "A fala é transformada em texto no {computer}. O áudio nunca é salvo nem enviado.",
+  "Search {count} languages": "Pesquisar {count} idiomas",
+  "Search languages": "Pesquisar idiomas",
+  "Switches as you do": "Muda conforme o idioma que você fala",
+  "Typing only": "Apenas digitação",
+  "No language with that name.": "Nenhum idioma com esse nome.",
+  "Moving, sending, buying, deleting or recording.":
+    "Ao mover, enviar, comprar, excluir ou gravar.",
+  "Moving, sending, buying, deleting": "Mover, enviar, comprar, excluir",
+  "Every click and keystroke": "Cada clique e tecla",
+  "Slower. You approve each step.": "Mais lento. Você aprova cada etapa.",
+  Never: "Nunca",
+  "Never asks": "Nunca pergunta",
+  "Opensky acts without checking with you.":
+    "O Opensky age sem confirmar com você.",
+  "A wrong click could send, buy or delete something. Stop still works at any time.":
+    "Um clique errado pode enviar, comprar ou excluir algo. Parar continua funcionando a qualquer momento.",
+  "You can always say or press Stop.":
+    "Você sempre pode dizer ou pressionar Parar.",
+  "The test stays on {computer}.": "O teste fica no {computer}.",
+  "Check my computer": "Verificar meu computador",
+  "Computer check": "Verificação do computador",
+  Check: "Verificar",
+  Skipped: "Ignorado",
+  "Screen capture": "Captura de tela",
+  "The test picture was discarded.": "A imagem de teste foi descartada.",
+  "One window only is on. Screen test skipped.":
+    "Apenas uma janela está ativado. Teste de tela ignorado.",
+  "Turn on screen access and reopen Opensky.":
+    "Ative o acesso à tela e abra o Opensky novamente.",
+  Display: "Tela",
+  "Check your display selection in More.":
+    "Verifique a seleção de tela em Mais.",
+  "This desktop can’t report keyboard focus.":
+    "Esta área de trabalho não informa o foco do teclado.",
+  "Keyboard focus": "Foco do teclado",
+  "The active window was identified.": "A janela ativa foi identificada.",
+  "Check input access and focus a window.":
+    "Verifique o acesso de entrada e foque uma janela.",
+  Pointer: "Ponteiro",
+  "Position checked without clicking.": "Posição verificada sem clicar.",
+  "Move the pointer onto the selected display.":
+    "Mova o ponteiro para a tela selecionada.",
+  "Check microphone access.": "Verifique o acesso ao microfone.",
+  "Online voice was not tested.": "A voz online não foi testada.",
+  "Local speech is ready.": "A fala local está pronta.",
+  "Check local speech setup.": "Verifique a configuração de fala local.",
+  "No typing, clicks or recording. Results stay on {computer}.":
+    "Sem digitação, cliques ou gravação. Os resultados ficam no {computer}.",
+  "Stop the current task and check again.":
+    "Pare a tarefa atual e verifique novamente.",
+  "One window only": "Apenas uma janela",
+  "Focus the window, open the bar with your shortcut and type “use this window”.":
+    "Foque a janela, abra a barra com seu atalho e digite “use this window”.",
+  "Keep other windows out of view.": "Mantém outras janelas fora de vista.",
+  "Using this window only.": "Usando apenas esta janela.",
+  "Type your request while One window only is on.":
+    "Digite seu pedido enquanto Apenas uma janela estiver ativado.",
+  "Turn on One window only in Settings → More.":
+    "Ative Apenas uma janela em Configurações → Mais.",
+  "One window only allows typing, navigation keys and verified buttons.":
+    "Apenas uma janela permite digitação, teclas de navegação e botões verificados.",
+  "Type “use this window” or “check my computer”.":
+    "Digite “use this window” ou “check my computer”.",
+  "Type computer commands in the bar.":
+    "Digite comandos do computador na barra.",
+  "Workflow learning is unavailable in One window only.":
+    "O aprendizado de fluxos de trabalho não está disponível em Apenas uma janela.",
+  "I couldn’t confirm the scroll. Check whether you reached the edge or move the pointer over the list.":
+    "Não consegui confirmar a rolagem. Veja se chegou ao limite ou mova o ponteiro sobre a lista.",
+  "Check the text in the field before typing again. I couldn’t confirm it appeared.":
+    "Verifique o texto no campo antes de digitar novamente. Não consegui confirmar se ele apareceu.",
+  "Check which field has the keyboard before pressing the key again.":
+    "Verifique qual campo está com o foco do teclado antes de pressionar a tecla novamente.",
+  "The control didn’t confirm its new state. Check it before clicking again.":
+    "O controle não confirmou o novo estado. Verifique antes de clicar novamente.",
+  "Check whether the app opened behind another window.":
+    "Verifique se o aplicativo abriu atrás de outra janela.",
+  "Look again only checks the result.":
+    "Olhar novamente apenas confere o resultado.",
+  "Scroll sent": "Rolagem enviada",
+  "Testing…": "Testando…",
+  "Your desktop doesn’t let apps set this. Add a shortcut in its keyboard settings that opens Opensky.":
+    "Sua área de trabalho não permite que aplicativos definam isso. Adicione um atalho nas configurações de teclado para abrir o Opensky.",
+  "Opens and hides Opensky from any app.":
+    "Abre e oculta o Opensky a partir de qualquer aplicativo.",
+  "What you can say": "O que você pode dizer",
+  "Quick commands that skip your AI": "Comandos rápidos que não usam sua IA",
+  Instructions: "Instruções",
+  "How Opensky should work with you": "Como o Opensky deve trabalhar com você",
+  "Pause when I move the mouse": "Pausar quando eu mover o mouse",
+  Easily: "Mais sensível",
+  Less: "Menos sensível",
+  "Slower mouse": "Mouse mais lento",
+  "So you can follow along": "Para você acompanhar com facilidade",
+  "Share button names": "Compartilhar nomes de botões",
+  "Helps your AI find things. Names can include private text.":
+    "Ajuda sua IA a encontrar elementos. Os nomes podem incluir textos privados.",
+  Updates: "Atualizações",
+  "Set up again": "Configurar novamente",
+  "These happen right away, without your AI.":
+    "Acontecem na hora, sem usar sua IA.",
+  "For example: use metric units, and keep emails short.":
+    "Por exemplo: use o sistema métrico e escreva e-mails curtos.",
+  "Sent to {service} with your requests. Don’t put passwords here.":
+    "Enviadas para {service} com seus pedidos. Não coloque senhas aqui.",
+  Save: "Salvar",
+  "Check every day": "Verificar todo dia",
+  "Opensky keeps itself up to date": "O Opensky se mantém atualizado",
+  "Once a day, it gets new versions from GitHub and installs them when you quit. GitHub sees your internet address, but nothing you say or do.":
+    "Uma vez por dia, ele busca novas versões no GitHub e as instala quando você sai. O GitHub vê seu endereço de internet, mas nada do que você fala ou faz.",
+  "This copy can’t update itself. Download the new one.":
+    "Esta cópia não consegue se atualizar sozinha. Baixe a nova versão.",
+  "Update automatically": "Atualizar automaticamente",
+  "Restart to update": "Reiniciar para atualizar",
+  "Opensky checks for updates": "O Opensky verifica atualizações",
+  "Once a day, it asks GitHub if there’s a new version. GitHub sees your internet address, but nothing you say or do.":
+    "Uma vez por dia, ele consulta o GitHub para ver se há uma nova versão. O GitHub vê seu endereço de internet, mas nada do que você fala ou faz.",
+  "Keep on": "Manter ativado",
+  "Turn off": "Desativar",
+  "Check now": "Verificar agora",
+  "switching keyboards": "A troca de teclado",
+  "Hold Control, Option or Command and press another key with it.":
+    "Segure Control, Option ou Command e pressione outra tecla junto.",
+  "{app} already uses this one. Pick another.":
+    "{app} já usa este atalho. Escolha outro.",
+  "Another app already uses this one. Pick another.":
+    "Outro aplicativo já usa este atalho. Escolha outro.",
+  "Keep {keys}": "Manter {keys}",
+  "Press the keys you want": "Pressione as teclas desejadas",
+  "Use Control, Option or Command with another key.":
+    "Use Control, Option ou Command com outra tecla.",
+  "Use Ctrl or Alt with another key.": "Use Ctrl ou Alt com outra tecla.",
+  Back: "Voltar",
+  "Step {now} of {total}": "Etapa {now} de {total}",
+  "Your computer, by voice": "Seu computador, por voz",
+  "Say what you want, or type it. Opensky sees your screen and does the clicking.":
+    "Diga ou digite o que você quer. O Opensky vê sua tela e clica por você.",
+  "Set up Opensky": "Configurar o Opensky",
+  "Voice needs one more step": "A voz precisa de mais uma etapa",
+  "This copy of Opensky came without speech. You can add it with a short guide, or type for now.":
+    "Esta cópia do Opensky veio sem reconhecimento de voz. Você pode adicioná-lo com um guia rápido ou digitar por enquanto.",
+  "Open the guide": "Abrir o guia",
+  "Type for now": "Digitar por enquanto",
+  "The microphone is off": "O microfone está desativado",
+  "Microphone is off": "Microfone desativado",
+  "Wrong button? Easy to fix. macOS only asks once, so the switch is now in System Settings. Opensky takes you straight to it.":
+    "Clicou no botão errado? Fácil de resolver. O macOS pergunta apenas uma vez, então a opção agora fica nos Ajustes do Sistema. O Opensky leva você direto até lá.",
+  "Windows keeps the switch in Settings. Opensky takes you straight to it.":
+    "O Windows mantém essa opção nas Configurações. O Opensky leva você direto até lá.",
+  "Let Opensky hear you": "Deixe o Opensky ouvir você",
+  "Press the button, then choose Allow when your Mac asks. Your speech turns into text right on this Mac.":
+    "Clique no botão e escolha Permitir quando o Mac perguntar. Sua fala é transformada em texto diretamente neste Mac.",
+  "Press the button and start talking. Your speech turns into text right on this computer.":
+    "Clique no botão e comece a falar. Sua fala é transformada em texto diretamente neste computador.",
+  "Continue without voice": "Continuar sem voz",
+  "Open Microphone Settings": "Abrir Configurações de Microfone",
+  "Things you can say": "O que você pode dizer",
+  "Say {phrase}": "Diga {phrase}",
+  "Type {phrase}": "Digite {phrase}",
+  "Go ahead. It’s listening.": "Pode falar. Ele está ouvindo.",
+  Skip: "Pular",
+  "Nothing yet. Check that the right microphone is selected, or skip this.":
+    "Nada ainda. Verifique se o microfone certo está selecionado ou pule esta etapa.",
+  "Choose your AI": "Escolha sua IA",
+  "It reads your screen and works out the steps. You can switch any time.":
+    "Ela lê sua tela e define os passos. Você pode trocar quando quiser.",
+  "Use ChatGPT": "Usar o ChatGPT",
+  "Sign in with the account you have. Requests count toward your plan.":
+    "Entre com a conta que você já tem. Os pedidos contam no seu plano.",
+  "Best for most people": "Melhor para a maioria das pessoas",
+  "Keep it on {computer}": "Manter no {computer}",
+  "Use an API key": "Usar uma chave de API",
+  "Connect your own server": "Conectar seu próprio servidor",
+  "On your network or online, if it’s OpenAI compatible.":
+    "Na sua rede ou online, se for compatível com OpenAI.",
+  "Keep {service}": "Manter {service}",
+  "Decide later": "Decidir depois",
+  "Only when it matters": "Apenas no que importa",
+  "Click “{name}”?": "Clicar em “{name}”?",
+  "Double-click “{name}”?": "Dar clique duplo em “{name}”?",
+  "Right-click “{name}”?": "Clicar com o botão direito em “{name}”?",
+  "Opensky will press {keys} in {app}.":
+    "O Opensky vai pressionar {keys} em {app}.",
+  "Opensky will press {keys}.": "O Opensky vai pressionar {keys}.",
+  "Opensky will click “{name}” in {app}.":
+    "O Opensky vai clicar em “{name}” em {app}.",
+  "Opensky will click “{name}”.": "O Opensky vai clicar em “{name}”.",
+  "Opensky can’t read what this button does. Check the picture first.":
+    "O Opensky não consegue ler o que este botão faz. Verifique a imagem primeiro.",
+  "Pay for this?": "Pagar por isso?",
+  "Don’t pay": "Não pagar",
+  "Delete this?": "Excluir isso?",
+  "Keep it": "Manter",
+  "Send this?": "Enviar isso?",
+  "Don’t send": "Não enviar",
+  "Run this command?": "Executar este comando?",
+  "Don’t run": "Não executar",
+  "Move or rename this?": "Mover ou renomear isso?",
+  "Record your screen for {seconds} seconds?":
+    "Gravar sua tela por {seconds} segundos?",
+  "Video only, no sound. It saves to your Movies folder.":
+    "Apenas vídeo, sem som. Salva na pasta Filmes.",
+  "Video only, no sound. It saves to your Videos folder.":
+    "Apenas vídeo, sem som. Salva na pasta Vídeos.",
+  "Copy a picture of your screen?": "Copiar uma imagem da sua tela?",
+  "It replaces what’s on your clipboard.":
+    "Substitui o que está na sua área de transferência.",
+  "Type this?": "Digitar isso?",
+  "Press {keys}?": "Pressionar {keys}?",
+  "In {app}.": "Em {app}.",
+  "This can give access or accept terms.":
+    "Isso pode conceder acesso ou aceitar termos.",
+  "Click here?": "Clicar aqui?",
+  Allow: "Permitir",
+  "Allow {number}": "Permitir {number}",
+  "Say “{yes}” or “{no}”": "Diga “{yes}” ou “{no}”",
+  "Say “Scroll down” to read on": "Diga “Role para baixo” para continuar lendo",
+  "{keys} allows. Esc cancels.": "{keys} permite. Esc cancela.",
+  "Waiting for you": "Aguardando você",
+  "Scroll to the end first": "Role até o final primeiro",
+  "Scroll to the end first, or press {keys}":
+    "Role até o final primeiro ou pressione {keys}",
+  "Starting voice…": "Iniciando voz…",
+
+  "Part of Opensky’s voice is missing. Install Opensky again to use it. You can still type.":
+    "Falta parte do recurso de voz do Opensky. Instale o Opensky novamente para usá-lo. Você ainda pode digitar.",
+  "Voice couldn’t start. Try again, or reopen Opensky. You can still type.":
+    "A voz não pôde iniciar. Tente novamente ou abra o Opensky outra vez. Você ainda pode digitar.",
+  "Voice stopped unexpectedly. Try again.":
+    "A voz parou inesperadamente. Tente novamente.",
+  "Your computer’s memory is full. Close some apps or browser tabs, then try again.":
+    "A memória do seu computador está cheia. Feche alguns aplicativos ou abas do navegador e tente novamente.",
+  "Unknown connection.": "Conexão desconhecida.",
+  "Use a locally installed model.": "Use um modelo instalado localmente.",
+  "Select a supported Gemini Live model.":
+    "Selecione um modelo Gemini Live compatível.",
+  "Select an available ChatGPT vision model in Settings.":
+    "Selecione um modelo de visão do ChatGPT disponível nas Configurações.",
+  "Choose Vercel AI Gateway for this key.":
+    "Escolha Vercel AI Gateway para esta chave.",
+  "Use a Vercel AI Gateway API key.":
+    "Use uma chave de API do Vercel AI Gateway.",
+  "Choose OpenRouter for this key.": "Escolha OpenRouter para esta chave.",
+  "Choose OpenAI for this key.": "Escolha OpenAI para esta chave.",
+  "Choose Google for this key.": "Escolha Google para esta chave.",
+  "Use an OpenRouter key beginning with sk-or-.":
+    "Use uma chave do OpenRouter que comece com sk-or-.",
+  "Use a Gemini API key from Google AI Studio.":
+    "Use uma chave de API do Gemini do Google AI Studio.",
+  "Unlock the system key store or set both OPENSKY_CUSTOM_BASE_URL and OPENSKY_CUSTOM_API_KEY.":
+    "Desbloqueie o cofre de chaves do sistema ou defina OPENSKY_CUSTOM_BASE_URL e OPENSKY_CUSTOM_API_KEY.",
+  "Choose TrustedRouter for this key.":
+    "Escolha TrustedRouter para esta chave.",
+
+  "Try scroll, screenshot, open or label.":
+    "Experimente scroll, screenshot, open ou label.",
+  "Paused · You took control": "Pausado · Você assumiu o controle",
+  "Paused · The pointer moved off target": "Pausado · O ponteiro saiu do alvo",
+  "Paused · Click the window you want to use, then try again.":
+    "Pausado · Clique na janela que deseja usar e tente novamente.",
+  "Paused · Another action is pending.":
+    "Pausado · Outra ação ainda está pendente.",
+  "Paused · That action had no visible effect.":
+    "Pausado · Essa ação não teve efeito visível.",
+  "Paused · Couldn’t confirm this button. No second click was sent.":
+    "Pausado · Não foi possível confirmar este botão. Nenhum segundo clique foi enviado.",
+  "Paused · The target changed. Ask again.":
+    "Pausado · O alvo mudou. Peça novamente.",
+  "Paused. Ask to continue.": "Pausado. Peça para continuar.",
+  "Paused a repeated action. Ask to continue.":
+    "Uma ação repetida foi pausada. Peça para continuar.",
+  "Paused · This is taking a while. Check the screen, then carry on if it’s going well.":
+    "Pausado · Isso está demorando um pouco. Verifique a tela e continue se estiver indo bem.",
+  "Paused · GNOME couldn’t confirm your keyboard layout.":
+    "Pausado · GNOME não conseguiu confirmar o layout do seu teclado.",
+
+  "Focus a window before opening Opensky.":
+    "Foque uma janela antes de abrir o Opensky.",
+
+  "Use one active display on niri or Sway.":
+    "Use apenas uma tela ativa no niri ou Sway.",
+  "Check your niri or Sway session.": "Verifique sua sessão do niri ou Sway.",
+  "Cannot read the Wayland session.": "Não foi possível ler a sessão Wayland.",
+
+  "Display changed. Ask again.": "A tela mudou. Peça novamente.",
+  Marked: "Marcado",
+  "Say or type “click 1” or “hide numbers”.":
+    "Diga ou digite “click 1” ou “hide numbers”.",
+  "Numbers hidden.": "Números ocultos.",
+  "No matching number. Try “show numbers”.":
+    "Nenhum número correspondente. Tente “show numbers”.",
+  "No supported controls found in the active window.":
+    "Nenhum controle compatível encontrado na janela ativa.",
+  "Numbers need at-spi2-core, python3-dbus and python3-xlib. Install them, then try again.":
+    "Os números precisam de at-spi2-core, python3-dbus e python3-xlib. Instale esses pacotes e tente novamente.",
+  "This desktop can’t show numbers yet. Say what to click instead.":
+    "Esta área de trabalho ainda não consegue mostrar números. Diga onde clicar.",
+  "Button names": "Nomes de botões",
+  "Opensky can number buttons.": "O Opensky pode numerar os botões.",
+  "Install at-spi2-core, python3-dbus and python3-xlib.":
+    "Instale at-spi2-core, python3-dbus e python3-xlib.",
+  "Stop live sharing before showing numbers.":
+    "Pare o compartilhamento ao vivo antes de mostrar os números.",
+
+  Language: "Idioma",
+
+  "OpenAI-compatible API": "API compatível com OpenAI",
+
+  "These steps came back as text and didn’t run. Choose a model that supports native tool calls.":
+    "Essas etapas voltaram como texto e não foram executadas. Escolha um modelo com suporte nativo a chamadas de ferramentas.",
+
+  "Allow Accessibility to click and type.":
+    "Permita a Acessibilidade para clicar e digitar.",
+  "Standard apps only. Windows protects elevated windows.":
+    "Apenas aplicativos padrão. O Windows protege janelas com privilégios elevados.",
+  "Microphone access is restricted by this Mac’s policy.":
+    "O acesso ao microfone está restrito pela política deste Mac.",
+  "Turn on Opensky in System Settings → Privacy & Security → Microphone. Then quit and reopen Opensky.":
+    "Ative o Opensky em Ajustes do Sistema → Privacidade e Segurança → Microfone. Depois, encerre e abra o Opensky novamente.",
+  "Install python3 and recheck.": "Instale o python3 e verifique novamente.",
+  "Use GNOME, Hyprland or an X11 session.":
+    "Use uma sessão GNOME, Hyprland ou X11.",
+  "Choose a display and turn on “Allow Remote Interaction”.":
+    "Escolha uma tela e ative “Permitir Interação Remota”.",
+  "Uses the same GNOME permission as desktop control.":
+    "Usa a mesma permissão do GNOME que o controle da área de trabalho.",
+  "Hyprland tools found. Use one display.":
+    "Ferramentas do Hyprland encontradas. Use apenas uma tela.",
+  "X11 input via xdotool.": "Entrada X11 via xdotool.",
+  "Install grim to capture your display.":
+    "Instale o grim para capturar sua tela.",
+  "Drag to move Opensky": "Arraste para mover o Opensky",
+  "Ask Opensky…": "Pergunte ao Opensky…",
+  Command: "Comando",
+  Settings: "Configurações",
+  Close: "Fechar",
+  "Close setup": "Fechar configuração",
+  Stop: "Parar",
+
+  Model: "Modelo",
+
+  Microphone: "Microfone",
+
+  Continue: "Continuar",
+
+  "Start listening": "Começar a ouvir",
+
+  Cancel: "Cancelar",
+
+  "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
+    "O whisper-server em {url} atingiu o tempo limite. Aguarde o modelo carregar e atualize.",
+  "Cannot reach whisper-server at {url}. Start it on this computer. You can still type.":
+    "Não foi possível acessar o whisper-server em {url}. Inicie o servidor neste computador. Você ainda pode digitar.",
+  "The service at {url} did not report ready. Check the whisper-server port and model.":
+    "O serviço em {url} não informou estar pronto. Verifique a porta e o modelo do whisper-server.",
+
+  "Choose a model first.": "Escolha um modelo primeiro.",
+
+  Listening: "Ouvindo",
+  Working: "Processando",
+
+  "Quit Opensky": "Sair do Opensky",
+  "Opensky · Sharing screen and microphone":
+    "Opensky · Compartilhando tela e microfone",
+  "Opensky · Listening": "Opensky · Ouvindo",
+  "Opensky · Working": "Opensky · Processando",
+  "Listening…": "Ouvindo…",
+
+  "Whisper didn’t recognize a command. Try again or type it.":
+    "O Whisper não reconheceu um comando. Tente novamente ou digite.",
+  Done: "Pronto",
+  "Screenshot copied": "Captura de tela copiada",
+  "Connecting to ChatGPT…": "Conectando ao ChatGPT…",
+
+  "Gemini isn’t available in your location. Choose another AI.":
+    "O Gemini não está disponível na sua região. Escolha outra IA.",
+  "OpenAI isn’t available in your location. Choose another AI.":
+    "A OpenAI não está disponível na sua região. Escolha outra IA.",
+  "Vercel needs a payment card on your account before it answers. Add one there, then try again.":
+    "A Vercel precisa de um cartão cadastrado na sua conta antes de responder. Adicione um lá e tente novamente.",
+  "The Gemini Live connection was refused. Check your network or proxy settings.":
+    "A conexão com o Gemini Live foi recusada. Verifique sua rede ou configurações de proxy.",
+  "Could not reach Gemini Live. Check your network or proxy settings.":
+    "Não foi possível acessar o Gemini Live. Verifique sua rede ou configurações de proxy.",
+  "Could not verify the Gemini Live server certificate. Check your device clock or contact your network administrator.":
+    "Não foi possível verificar o certificado do servidor Gemini Live. Confira o relógio do dispositivo ou fale com o administrador da rede.",
+  "Gemini Live connection failed. Try again.":
+    "Falha na conexão com o Gemini Live. Tente novamente.",
+  "{provider} timed out. Try again.":
+    "Tempo limite esgotado para {provider}. Tente novamente.",
+  "The response from {provider} ended early. Check your connection.":
+    "A resposta de {provider} foi interrompida antes do fim. Verifique sua conexão.",
+  "Could not resolve {provider}. Check your network and DNS.":
+    "Não foi possível resolver o endereço de {provider}. Verifique sua rede e o DNS.",
+  "The {provider} connection was refused. Check your network or proxy settings.":
+    "A conexão com {provider} foi recusada. Verifique sua rede ou configurações de proxy.",
+  "Could not reach {provider}. Check your network or proxy settings.":
+    "Não foi possível acessar {provider}. Verifique sua rede ou configurações de proxy.",
+  "Could not verify the {provider} server certificate. Check your device clock or contact your network administrator.":
+    "Não foi possível verificar o certificado do servidor {provider}. Confira o relógio do dispositivo ou fale com o administrador da rede.",
+  "{provider} request failed. Check your network and API key.":
+    "Falha na solicitação para {provider}. Verifique sua rede e a chave de API.",
+  "OpenAI Realtime connection timed out. Try again.":
+    "Tempo limite esgotado na conexão com o OpenAI Realtime. Tente novamente.",
+  "Could not resolve OpenAI Realtime. Check your network and DNS.":
+    "Não foi possível resolver o endereço do OpenAI Realtime. Verifique sua rede e o DNS.",
+  "Could not reach OpenAI Realtime. Check your network or proxy settings.":
+    "Não foi possível acessar o OpenAI Realtime. Verifique sua rede ou configurações de proxy.",
+  "Could not reach ChatGPT. Check your network or proxy settings.":
+    "Não foi possível acessar o ChatGPT. Verifique sua rede ou configurações de proxy.",
+  "Codex can’t read its own settings. Correct config.toml in your .codex folder, or use another AI.":
+    "O Codex não consegue ler as próprias configurações. Corrija o config.toml na pasta .codex ou use outra IA.",
+  "Could not verify the OpenAI Realtime server certificate. Check your device clock or contact your network administrator.":
+    "Não foi possível verificar o certificado do servidor OpenAI Realtime. Confira o relógio do dispositivo ou fale com o administrador da rede.",
+  "OpenAI Realtime connection failed. Try again.":
+    "Falha na conexão com o OpenAI Realtime. Tente novamente.",
+  "OpenAI Realtime is temporarily unavailable. Try again shortly.":
+    "O OpenAI Realtime está temporariamente indisponível. Tente novamente em instantes.",
+  "Check your OpenAI API key.": "Verifique sua chave de API da OpenAI.",
+  "Check your OpenAI API key and access to this Realtime model.":
+    "Verifique sua chave de API da OpenAI e o acesso a este modelo Realtime.",
+  "OpenAI rate limit or quota reached. Check your usage and try again.":
+    "Limite de taxa ou cota da OpenAI atingido. Verifique seu uso e tente novamente.",
+  "OpenAI Realtime refused the connection.":
+    "O OpenAI Realtime recusou a conexão.",
+
+  "Local Whisper disconnected. Restart whisper-server and try again.":
+    "O Whisper local foi desconectado. Reinicie o whisper-server e tente novamente.",
+  "Local speech recognition failed. Check whisper-server.":
+    "Falha no reconhecimento de fala local. Verifique o whisper-server.",
+  "Local Whisper took more than {seconds} seconds. Try a shorter command or a smaller Whisper model.":
+    "O Whisper local levou mais de {seconds} segundos. Tente um comando mais curto ou um modelo Whisper menor.",
+  "The local model took more than {seconds} seconds to reply. Try a smaller model or a shorter request.":
+    "O modelo local levou mais de {seconds} segundos para responder. Tente um modelo menor ou um pedido mais curto.",
+  "Whisper has no speech model for this language. Type a command or choose another connection.":
+    "O Whisper não tem modelo de fala para este idioma. Digite o comando ou escolha outra conexão.",
+  "Install a local vision model in Ollama.":
+    "Instale um modelo de visão local no Ollama.",
+  "Start Ollama to list installed models.":
+    "Inicie o Ollama para listar os modelos instalados.",
+  "Choose a locally installed Ollama model.":
+    "Escolha um modelo do Ollama instalado localmente.",
+  "Ollama cloud models are disabled in local mode.":
+    "Modelos na nuvem do Ollama ficam desativados no modo local.",
+  "This Studio model can’t see the screen. For Qwen4, choose 10 GB Memory Saver or turn it off.":
+    "Este modelo do Studio não consegue ver a tela. Para o Qwen4, escolha 10 GB no Memory Saver ou desative-o.",
+  "Choose an installed Ollama model with vision support.":
+    "Escolha um modelo instalado no Ollama com suporte a visão.",
+
+  "Waiting for a screen image. Retry your request.":
+    "Aguardando uma imagem da tela. Tente fazer o pedido novamente.",
+  "Gemini Live upload stalled. Check your connection.":
+    "O envio para o Gemini Live travou. Verifique sua conexão.",
+  "Choose a Gemini Live model in Settings.":
+    "Escolha um modelo Gemini Live nas Configurações.",
+  "Action did not match the spoken command.":
+    "A ação não correspondeu ao comando falado.",
+  "ChatGPT ended the turn during an action.":
+    "O ChatGPT encerrou a resposta durante uma ação.",
+  "The Studio model changed. Refresh your connection in Settings.":
+    "O modelo do Studio mudou. Atualize sua conexão nas Configurações.",
+  "MiniCPM is falling behind. Close other models and try again.":
+    "O MiniCPM está ficando atrasado. Feche outros modelos e tente novamente.",
+  "Choose an OpenRouter model with audio input in Settings.":
+    "Escolha um modelo do OpenRouter com entrada de áudio nas Configurações.",
+  "Couldn’t save your clipboard, so nothing was pasted. Copy something else and try again.":
+    "Não foi possível salvar sua área de transferência, então nada foi colado. Copie outra coisa e tente novamente.",
+  "Clipboard changed. Nothing was pasted.":
+    "A área de transferência mudou. Nada foi colado.",
+  "Couldn’t put your clipboard back.":
+    "Não foi possível restaurar sua área de transferência.",
+  "Opensky could not enable start at login.":
+    "O Opensky não conseguiu ativar a abertura ao iniciar sessão.",
+  "Opensky could not disable start at login.":
+    "O Opensky não conseguiu desativar a abertura ao iniciar sessão.",
+  "Can't verify the display selected in GNOME.":
+    "Não foi possível verificar a tela selecionada no GNOME.",
+  "Input requires GNOME, Hyprland or an X11 session.":
+    "A entrada requer uma sessão GNOME, Hyprland ou X11.",
+  "Hyprland rejected the action. Check your Hyprland version.":
+    "O Hyprland rejeitou a ação. Verifique sua versão do Hyprland.",
+  "Hyprland control currently requires a single active output.":
+    "O controle no Hyprland atualmente exige apenas uma saída de vídeo ativa.",
+  "Cannot read the Hyprland pointer.":
+    "Não foi possível ler a posição do ponteiro no Hyprland.",
+  "No saved workflows": "Nenhum fluxo de trabalho salvo",
+  "Workflow complete": "Fluxo de trabalho concluído",
+  "Couldn’t confirm the result. Workflow paused.":
+    "Não foi possível confirmar o resultado. Fluxo de trabalho pausado.",
+  "No current screen. Paused.": "Sem tela atual. Pausado.",
+  "The active window changed.": "A janela ativa mudou.",
+  "The workflow target changed.": "O alvo do fluxo de trabalho mudou.",
+  "Expected one matching control in the active window.":
+    "Era esperado apenas um controle correspondente na janela ativa.",
+  "Check the workflow name and arguments.":
+    "Verifique o nome e os argumentos do fluxo de trabalho.",
+  "Check the workflow JSON.": "Verifique o JSON do fluxo de trabalho.",
+  "Check the saved workflows.": "Verifique os fluxos de trabalho salvos.",
+  "Type changes to saved workflows in the bar.":
+    "Digite alterações nos fluxos de trabalho salvos pela barra.",
+  "Use a short workflow name with letters, numbers or hyphens.":
+    "Use um nome curto para o fluxo de trabalho com letras, números ou hífens.",
+  "This workflow already exists.": "Este fluxo de trabalho já existe.",
+  "Workflow not found.": "Fluxo de trabalho não encontrado.",
+  "Specify only a workflow name.":
+    "Informe apenas o nome do fluxo de trabalho.",
+  "This workflow takes no inputs.":
+    "Este fluxo de trabalho não aceita entradas.",
+  "Expected a local command.": "Era esperado um comando local.",
+  "Unknown workflow step.": "Etapa desconhecida no fluxo de trabalho.",
+  "Expected a control name up to 96 characters.":
+    "Era esperado um nome de controle com até 96 caracteres.",
+  "Use a separate input such as type {{query}}.":
+    "Use uma entrada separada, como type {{query}}.",
+  "OpenRouter model list unavailable.":
+    "Lista de modelos do OpenRouter indisponível.",
+  "TrustedRouter model list unavailable.":
+    "Lista de modelos do TrustedRouter indisponível.",
+  "Vercel AI Gateway model list unavailable.":
+    "Lista de modelos do Vercel AI Gateway indisponível.",
+  "DeepSeek model list unavailable.":
+    "Lista de modelos do DeepSeek indisponível.",
+  "Response interrupted.": "Resposta interrompida.",
+  "Missing local transcript.": "Transcrição local ausente.",
+  "Codex request failed.": "A solicitação do Codex falhou.",
+  "Flagship reasoning model from your Antigravity plan.":
+    "Modelo principal de raciocínio do seu plano Antigravity.",
+  "Strong frontier model for complex desktop tasks.":
+    "Modelo de ponta ideal para tarefas complexas no computador.",
+  "Fast and available on every Antigravity plan.":
+    "Rápido e disponível em todos os planos do Antigravity.",
+  "Install the Antigravity CLI first, then try again.":
+    "Instale o Antigravity CLI primeiro e tente novamente.",
+  "This needs a newer Antigravity CLI. Update agy and try again.":
+    "Isso precisa de um Antigravity CLI mais recente. Atualize o agy e tente novamente.",
+  "Sign in with Antigravity in Opensky Settings.":
+    "Entre no Antigravity pelas Configurações do Opensky.",
+  "Could not launch Antigravity. Check the CLI installation.":
+    "Não foi possível iniciar o Antigravity. Verifique a instalação do CLI.",
+  "Antigravity disconnected.": "O Antigravity foi desconectado.",
+  "Antigravity stopped. Update the Antigravity CLI and retry.":
+    "O Antigravity parou. Atualize o Antigravity CLI e tente novamente.",
+  "Antigravity timed out.": "Tempo limite esgotado para o Antigravity.",
+  "Antigravity request failed.": "Falha na solicitação do Antigravity.",
+  "Antigravity refused the request. It may not be available in your location or on your account.":
+    "O Antigravity recusou a solicitação. Ele pode não estar disponível na sua região ou na sua conta.",
+  "Could not reach Antigravity. Check your network or proxy settings.":
+    "Não foi possível acessar o Antigravity. Verifique sua rede ou configurações de proxy.",
+  "Select an available Antigravity model in Settings.":
+    "Selecione um modelo disponível do Antigravity nas Configurações.",
+  "Connecting to Antigravity…": "Conectando ao Antigravity…",
+  "Connecting to Antigravity": "Conectando ao Antigravity",
+  "Antigravity ended the turn during an action.":
+    "O Antigravity encerrou a resposta durante uma ação.",
+  "Antigravity sign-in timed out. Try again.":
+    "O tempo limite de login no Antigravity expirou. Tente novamente.",
+  "Antigravity did not finish signing in. Try again.":
+    "O login no Antigravity não foi concluído. Tente novamente.",
+  "Antigravity needs you to sign in":
+    "O Antigravity precisa que você faça login",
+  "Your sign-in expired, or Antigravity couldn’t refresh it.":
+    "Seu login expirou ou o Antigravity não conseguiu renová-lo.",
+  "Your Antigravity account hit its usage limit for now.":
+    "Sua conta do Antigravity atingiu o limite de uso por enquanto.",
+  "Antigravity isn’t available here or on this account. Switch to another AI in Settings.":
+    "O Antigravity não está disponível aqui ou nesta conta. Troque para outra IA nas Configurações.",
+  "Sign in again": "Entrar novamente",
+  "Uses your Google Antigravity account": "Usa sua conta do Google Antigravity",
+  "Use your Google Antigravity account. No API key needed.":
+    "Use sua conta do Google Antigravity. Não precisa de chave de API.",
+  "Connect Antigravity": "Conectar Antigravity",
+  "Your voice stays on this computer. Screenshots and requests go to Google Antigravity.":
+    "Sua voz fica neste computador. Capturas de tela e pedidos vão para o Google Antigravity.",
+  "Check Antigravity CLI": "Verificar Antigravity CLI",
+  "Uses agy on this computer": "Usa o agy neste computador",
+  "Antigravity CLI is ready": "O Antigravity CLI está pronto",
+  "Sign in with Google": "Entrar com o Google",
+  "Signed in with Antigravity": "Conectado ao Antigravity",
+  "Use Antigravity": "Usar o Antigravity",
+  "Opensky will drag in {app}.": "O Opensky vai arrastar em {app}.",
+  "Opensky will drag on the screen.": "O Opensky vai arrastar na tela.",
+  "Button: {button}": "Botão: {button}",
+  "Holding: {keys}": "Segurando: {keys}",
+  "Delete or modify files via {app} script?":
+    "Excluir ou modificar arquivos com um script do {app}?",
+  "Run script in {app}?": "Executar script no {app}?",
+  "High-risk script — check carefully":
+    "Script de alto risco — confira com cuidado",
+  "Undoable with Ctrl+Z": "Pode ser desfeito com Ctrl+Z",
+  "Drag with {keys}?": "Arrastar com {keys}?",
+  "Drag here?": "Arrastar aqui?",
+  "Middle-click here?": "Clicar com o botão do meio aqui?",
+  "Middle-click “{name}”?": "Clicar com o botão do meio em “{name}”?",
+  "Invalid drag coordinates.": "Coordenadas de arrasto inválidas.",
+  "Unsupported mouse button": "Botão do mouse não compatível",
+  "Unsupported modifier": "Tecla modificadora não compatível",
+  "Modifier mouse input is not supported on Hyprland.":
+    "Entrada de mouse com tecla modificadora não é compatível com o Hyprland.",
+  "Drag is not supported on Hyprland.":
+    "Arrastar não é compatível com o Hyprland.",
+  Default: "Padrão",
+  "Antigravity account": "Conta do Antigravity",
+  "Thinking effort": "Esforço de raciocínio",
+  "Helium · Medium is recommended": "Helium · Médio é o recomendado",
+  Recommended: "Recomendado",
+  "Account name (for example, Work)": "Nome da conta (por exemplo, Trabalho)",
+  "Account name": "Nome da conta",
+  "Choose which Antigravity account to use":
+    "Escolha qual conta do Antigravity usar",
+  "Switch / Sign in": "Trocar / Entrar",
+  "Add account": "Adicionar conta",
+  "Enter a name for the new account.": "Digite um nome para a nova conta.",
+  "Creative apps": "Aplicativos criativos",
+  "After Effects and Premiere Pro": "After Effects e Premiere Pro",
+  "League of Legends coach": "Coach de League of Legends",
+  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
+    "Coach em tempo real de draft, gank, build e mapa (muda para Helium Baixo e tema carmesim). Ou diga “ligar modo lol”.",
+  "Live Bridge Connected": "Ponte ao vivo conectada",
+  "CLI Ready": "CLI pronto",
+  "Not installed": "Não instalado",
+  "Panel Needed": "Painel necessário",
+  Installed: "Instalado",
+  "Update available": "Atualização disponível",
+  "Installing…": "Instalando…",
+  "Reinstall Adobe Bridge": "Reinstalar Ponte Adobe",
+  "Install Adobe Bridge": "Instalar Ponte Adobe",
+  "Restart After Effects or Premiere Pro to load the panel.":
+    "Reinicie o After Effects ou o Premiere Pro para carregar o painel.",
+  "Adobe Bridge (CEP)": "Ponte Adobe (CEP)",
+  "Adobe scripts": "Scripts do Adobe",
+  "Ask every time": "Perguntar sempre",
+  "Allow undoable edits": "Permitir edições reversíveis",
+  "Still asks before high-risk, file, delete, or render scripts.":
+    "Continua perguntando antes de scripts de alto risco, de arquivos, de exclusão ou de renderização.",
+  "Default effort": "Esforço padrão",
+  Account: "Conta",
+  Low: "Baixo",
+  Medium: "Médio",
+  High: "Alto",
+  Extra: "Extra",
+  "Middle-clicking…": "Clicando com o botão do meio…",
+  "Dragging…": "Arrastando…",
+  "Inspecting Adobe project…": "Inspecionando projeto Adobe…",
+  "Running Adobe script…": "Executando script do Adobe…",
+  "High-risk": "Alto risco",
+  "Undoable (⌘Z)": "Reversível (⌘Z)",
+  "Undoable (Ctrl+Z)": "Reversível (Ctrl+Z)",
+  "Undoable with ⌘Z": "Pode ser desfeito com ⌘Z",
+  "Middle click is not supported on GNOME Wayland.":
+    "Clique com o botão do meio não é compatível com o GNOME Wayland.",
+  "Modifier clicks are not supported on GNOME Wayland.":
+    "Cliques com tecla modificadora não são compatíveis com o GNOME Wayland.",
+  "Modifier scrolling is not supported on GNOME Wayland.":
+    "Rolagem com tecla modificadora não é compatível com o GNOME Wayland.",
+  "Horizontal scrolling is not supported on GNOME Wayland.":
+    "Rolagem horizontal não é compatível com o GNOME Wayland.",
+  "Dragging is not supported on GNOME Wayland.":
+    "Arrastar não é compatível com o GNOME Wayland.",
+  "League of Legends coach is read-only. Turn it off to control the desktop.":
+    "O Coach de League of Legends é somente leitura. Desative-o para controlar o computador.",
 };
 
 const translations = {
   __proto__: null,
   ko: korean,
+  "pt-BR": portuguese,
   "zh-Hans": simplifiedChinese,
   "zh-Hant": traditionalChinese,
 };
 
 function language(locale) {
   if (/^ko(?:[-_]|$)/i.test(locale)) return "ko";
+  if (/^pt(?:[-_]|$)/i.test(locale)) return "pt-BR";
   if (!/^zh(?:[-_]|$)/i.test(locale)) return "en";
   // A script subtag takes precedence over the region (e.g. zh-Hans-HK).
   return /^zh[-_](?:Hant|TW|HK|MO)(?:[-_]|$)/i.test(locale)
@@ -3504,6 +5006,7 @@ if (typeof module !== "undefined")
     translateDocument,
     tables: {
       ko: korean,
+      "pt-BR": portuguese,
       "zh-Hans": simplifiedChinese,
       "zh-Hant": traditionalChinese,
     },

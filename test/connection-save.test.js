@@ -7,7 +7,13 @@ const { readFileSync } = require("node:fs");
 const { createRequire } = require("node:module");
 const { compileFunction, runInNewContext } = require("node:vm");
 const { EventEmitter } = require("node:events");
-const { codexModels, credentials, modelSettings } = require("../app/providers");
+const {
+  codexModels,
+  credentials,
+  modelSettings,
+  saveConfig,
+} = require("../app/providers");
+const { setOption } = require("../app/options");
 
 // Run the real connection and settings handlers with a fake key store, disk
 // and provider. Each key check completes when the test chooses.
@@ -982,5 +988,119 @@ test("leaving the Antigravity setup step or closing Setup cancels pending sign-i
       models: antigravity.models,
     });
     assert.deepEqual(await pending, { ok: false, error: "Sign-in cancelled." });
+  }
+});
+
+test("saveConfig persists antigravityAccount, antigravityEffort, and sanitized antigravityAccounts", () => {
+  const storage = {
+    isEncryptionAvailable: () => true,
+    encryptString: (text) => Buffer.from(text),
+    decryptString: (data) => data.toString(),
+  };
+
+  // Default antigravity save defaults effort to "medium" and account to "".
+  const initial = saveConfig(
+    {},
+    {
+      provider: "antigravity",
+      model: "gemini-helium",
+      preferences: "",
+    },
+    storage,
+    {},
+  );
+  assert.equal(initial.antigravityEffort, "medium");
+  assert.equal(initial.antigravityAccount, "");
+
+  // Valid effort, account, and sanitized accounts list (deduped, traversal rejected, labels trimmed/capped at 60, list capped at 20).
+  const manyAccounts = [
+    { id: "opensky-ag-work-a1b2", label: "  Work Studio  " },
+    { id: "../evil", label: "Traversal" },
+    { id: "", label: "Empty" },
+    { id: "opensky-ag-work-a1b2", label: "Duplicate" },
+    { id: "antigravity-acp", label: "x".repeat(80) },
+    ...Array.from({ length: 25 }, (_, i) => ({
+      id: `opensky-ag-extra-${i}`,
+      label: `Extra ${i}`,
+    })),
+  ];
+  const saved = saveConfig(
+    initial,
+    {
+      provider: "antigravity",
+      model: "gemini-helium",
+      preferences: "",
+      antigravityEffort: "high",
+      antigravityAccount: "opensky-ag-work-a1b2",
+      antigravityAccounts: manyAccounts,
+    },
+    storage,
+    {},
+  );
+  assert.equal(saved.antigravityEffort, "high");
+  assert.equal(saved.antigravityAccount, "opensky-ag-work-a1b2");
+  assert.equal(saved.antigravityAccounts.length, 20);
+  assert.deepEqual(saved.antigravityAccounts[0], {
+    id: "opensky-ag-work-a1b2",
+    label: "Work Studio",
+  });
+  assert.deepEqual(saved.antigravityAccounts[1], {
+    id: "antigravity-acp",
+    label: "x".repeat(60),
+  });
+
+  // Invalid values in a subsequent save keep previously persisted valid values.
+  const kept = saveConfig(
+    saved,
+    {
+      provider: "antigravity",
+      model: "gemini-4-neon",
+      preferences: "",
+      antigravityEffort: "ultra",
+      antigravityAccount: "../escape",
+    },
+    storage,
+    {},
+  );
+  assert.equal(kept.antigravityEffort, "high");
+  assert.equal(kept.antigravityAccount, "opensky-ag-work-a1b2");
+  assert.equal(kept.antigravityAccounts.length, 20);
+});
+
+test("setOption validates antigravityEffort, antigravityAccount, adobeScriptsMode, and lolCoach", () => {
+  for (const effort of ["low", "medium", "high", "xhigh"]) {
+    assert.equal(
+      setOption({}, "antigravityEffort", effort).antigravityEffort,
+      effort,
+    );
+  }
+  for (const bad of ["", "max", "LOW", null, 1]) {
+    assert.throws(() => setOption({}, "antigravityEffort", bad));
+  }
+
+  for (const account of ["", "antigravity-acp", "opensky-ag-work-a1b2"]) {
+    assert.equal(
+      setOption({}, "antigravityAccount", account).antigravityAccount,
+      account,
+    );
+  }
+  for (const bad of ["../evil", "a/b", "a\\b", "-flag", "with space", null]) {
+    assert.throws(() => setOption({}, "antigravityAccount", bad));
+  }
+
+  for (const mode of ["ask", "undoable"]) {
+    assert.equal(
+      setOption({}, "adobeScriptsMode", mode).adobeScriptsMode,
+      mode,
+    );
+  }
+  for (const bad of ["", "auto", "never", true, null]) {
+    assert.throws(() => setOption({}, "adobeScriptsMode", bad));
+  }
+
+  assert.equal(setOption({}, "lolCoach", true).lolCoach, true);
+  assert.equal(setOption({}, "lolCoach", false).lolCoach, false);
+  for (const bad of ["true", 1, null, undefined]) {
+    assert.throws(() => setOption({}, "lolCoach", bad));
   }
 });

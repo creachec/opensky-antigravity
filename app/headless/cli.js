@@ -1,6 +1,12 @@
 const { parseArgs } = require("node:util");
 const { createInterface } = require("node:readline");
-const { defaults, takeProviderEnvironment } = require("../providers");
+const {
+  defaults,
+  takeProviderEnvironment,
+  antigravityEfforts,
+  validAntigravityAccount,
+  validAntigravityEffort,
+} = require("../providers");
 const { LocalCommands } = require("../commands");
 const { isWorkflow } = require("../workflows");
 const { numberCommand } = require("../controls/numbers");
@@ -33,7 +39,30 @@ const providers = {
   },
   ollama: { Client: () => require("../local-vision") },
   chatgpt: { Client: () => require("../codex").Subscription },
-  antigravity: { Client: () => require("../antigravity").Antigravity },
+  antigravity: {
+    Client: () => require("../antigravity").Antigravity,
+    options: (env, opts = {}) => {
+      const out = {};
+      const account =
+        opts.antigravityAccount ?? env?.OPENSKY_ANTIGRAVITY_ACCOUNT;
+      const effort = opts.antigravityEffort ?? env?.OPENSKY_ANTIGRAVITY_EFFORT;
+      if (account !== undefined && account !== "") {
+        if (!validAntigravityAccount(account))
+          throw usageError("Invalid Antigravity account.");
+        out.account = account;
+      }
+      if (effort !== undefined && effort !== "") {
+        if (!validAntigravityEffort(effort))
+          throw usageError(
+            "Invalid Antigravity effort. Choose " +
+              antigravityEfforts.join(", ") +
+              ".",
+          );
+        out.effort = effort;
+      }
+      return out;
+    },
+  },
 };
 
 const usageError = (message) => Object.assign(Error(message), { exit: 2 });
@@ -66,13 +95,22 @@ function parse(argv) {
         json: { type: "boolean", default: false },
         slow: { type: "boolean", default: false },
         help: { type: "boolean", short: "h", default: false },
+        "antigravity-account": { type: "string" },
+        "antigravity-effort": { type: "string" },
       },
     });
   } catch (e) {
     throw usageError(e.message);
   }
+  const {
+    "antigravity-account": antigravityAccount,
+    "antigravity-effort": antigravityEffort,
+    ...values
+  } = parsed.values;
   return {
-    ...parsed.values,
+    ...values,
+    ...(antigravityAccount !== undefined ? { antigravityAccount } : {}),
+    ...(antigravityEffort !== undefined ? { antigravityEffort } : {}),
     request: parsed.positionals.join(" ").trimStart(),
   };
 }
@@ -126,7 +164,7 @@ function selectProvider(options, env = process.env, table = providers) {
     model,
     key: env[entry.key ?? entry.env] || "",
     Client: entry.Client(),
-    options: entry.options?.(env) ?? {},
+    options: entry.options?.(env, options) ?? {},
   };
 }
 
@@ -181,6 +219,7 @@ function createSession({
   provider,
   emit,
   slow = false,
+  config,
   driver = defaultDriver(),
   createScreen = require("./capture").createScreen,
   createRunner = require("./runner").createRunner,
@@ -259,9 +298,23 @@ function createSession({
       }
     }, interval));
   }
+  const antigravityConfig =
+    provider.id === "antigravity" && config && typeof config === "object"
+      ? {
+          ...(config.antigravityAccount !== undefined &&
+          validAntigravityAccount(config.antigravityAccount)
+            ? { account: config.antigravityAccount }
+            : {}),
+          ...(config.antigravityEffort !== undefined &&
+          validAntigravityEffort(config.antigravityEffort)
+            ? { effort: config.antigravityEffort }
+            : {}),
+        }
+      : {};
   const callbacks = {
     provider: provider.id,
     model: provider.model,
+    ...antigravityConfig,
     ...provider.options,
     language,
     preferences: languageInstructions(),
@@ -434,6 +487,12 @@ async function main({
   // Read provider settings once, as the app does. Input helpers and launched
   // apps inherit what is left, and none of them needs a key.
   const settings = takeProviderEnvironment(env);
+  for (const name of [
+    "OPENSKY_ANTIGRAVITY_ACCOUNT",
+    "OPENSKY_ANTIGRAVITY_EFFORT",
+  ]) {
+    if (env[name] !== undefined) settings[name] = env[name];
+  }
   let options, provider;
   try {
     options = parse(argv);

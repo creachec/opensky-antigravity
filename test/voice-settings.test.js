@@ -6,30 +6,59 @@ const assert = require("node:assert/strict");
 const { translate } = require("../app/i18n");
 
 // The real Settings pages. A row is what its builder was asked to draw.
-function settingsPages(prefs, catalog) {
+function settingsPages(prefs, catalog, extraInvoke = {}) {
   const sent = [];
   const asked = [];
   const row = (kind) => (title, detail, action, props) => ({
     kind,
     title,
     detail: detail || "",
-    ...(typeof action === "function" ? { onclick: action } : {}),
+    ...(typeof action === "function" ? { onclick: action } : { right: action }),
     ...props,
   });
   const page = vm.createContext({
     window: { addEventListener() {} },
     panel: { addEventListener() {} },
+    document: { activeElement: null },
+    input: { lang: "", focus() {} },
+    refresh() {},
+    reason: (error) => error?.message || String(error),
     fail: assert.fail,
-    choices: (_, rows, current, change) => ({ rows, current, change }),
+    choices: (label, rows, current, change) => ({
+      kind: "choices",
+      label,
+      rows,
+      current,
+      change,
+    }),
+    segments: (label, options, current, change) => ({
+      kind: "segments",
+      label,
+      options,
+      current,
+      change,
+    }),
+    btn: (kind, label, onclick, props) => ({
+      kind: "btn",
+      style: kind,
+      label,
+      onclick,
+      ...props,
+    }),
+    two: (...buttons) => ({ kind: "two", buttons }),
     $: () => ({ querySelector() {} }),
-    h: () => ({
+    h: (tag, props, ...children) => ({
+      tag,
+      props: props || {},
+      children,
       value: "",
-      replaceChildren(content) {
-        this.content = content;
+      focus() {},
+      replaceChildren(...content) {
+        this.content = content.length === 1 ? content[0] : content;
       },
     }),
     tr: (text, values) => translate("en", text, values),
-    tip: (text) => ({ kind: "tip", title: text, detail: "" }),
+    tip: (text, tone) => ({ kind: "tip", title: text, detail: "", tone }),
     row: row("row"),
     opens: row("opens"),
     toggles: (title, detail, on, change, props) => ({
@@ -40,6 +69,12 @@ function settingsPages(prefs, catalog) {
     sky: {
       invoke: (...args) => {
         asked.push(JSON.parse(JSON.stringify(args)));
+        if (Object.hasOwn(extraInvoke, args[0])) {
+          const handler = extraInvoke[args[0]];
+          return Promise.resolve(
+            typeof handler === "function" ? handler(...args.slice(1)) : handler,
+          );
+        }
         if (args[0] === "models") return Promise.resolve(catalog);
         return new Promise(() => {});
       },
@@ -372,10 +407,16 @@ test("a long page scrolls by voice", async () => {
   assert.equal(settings.scrollTop, 0);
 });
 
-test("Antigravity settings show Signed in, suggested models, More models, and no Speed", () => {
+test("Antigravity settings show Signed in, Helium first, account, effort, More models, and no Speed", () => {
   const { open, all, asked } = settingsPages({
     provider: "antigravity",
     model: "gemini-4-hydrogen",
+    antigravityAccount: "antigravity-acp",
+    antigravityAccounts: [
+      { id: "antigravity-cli", label: "Antigravity CLI (Default)" },
+      { id: "antigravity-acp", label: "Antigravity ACP (OpenBot)" },
+    ],
+    antigravityEffort: "medium",
     hears: "here",
     credentials: {},
   });
@@ -385,6 +426,18 @@ test("Antigravity settings show Signed in, suggested models, More models, and no
   assert.equal(account.detail, "Signed in");
   assert.equal(account.value, "Switch");
   assert(rows.some((r) => r["data-page"] === "models"));
+  const agAccount = rows.find((r) => r["data-page"] === "antigravityAccounts");
+  assert.equal(agAccount.title, "Antigravity account");
+  assert.equal(agAccount.detail, "Antigravity ACP (OpenBot)");
+  const effort = rows.find((r) => r.title === "Thinking effort");
+  assert.equal(effort.detail, "Helium · Medium is recommended");
+  assert.equal(effort.right.current, "medium");
+  assert.deepEqual(
+    Array.from(effort.right.options, ([id]) => id),
+    ["low", "medium", "high", "xhigh"],
+  );
+  effort.right.change("high");
+  assert.deepEqual(asked.at(-1), ["set", "antigravityEffort", "high"]);
   assert(!rows.some((r) => r.title === "Speed"));
   assert(!rows.some((r) => r.title === "Live conversation"));
 
@@ -393,9 +446,9 @@ test("Antigravity settings show Signed in, suggested models, More models, and no
   assert.deepEqual(
     Array.from(list.rows, (r) => r.value),
     [
+      "antigravity gemini-helium",
       "antigravity gemini-4-neon",
       "antigravity gemini-4-carbon",
-      "antigravity gemini-helium",
       "antigravity gemini-4-hydrogen",
     ],
   );
@@ -430,17 +483,155 @@ test("Switch AI offers Antigravity right below ChatGPT", () => {
   assert.deepEqual(asked.at(-1), ["openSetup", "antigravity"]);
 });
 
-test("More models displays server-provided Antigravity model names", async () => {
+test("More models displays server-provided Antigravity model names and Recommended badge on Helium", async () => {
   const { models } = settingsPages({ provider: "antigravity" }, [
+    { id: "gemini-helium", name: "Gemini Helium" },
     { id: "gemini-4-neon", name: "Gemini 4 Neon" },
     { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
   ]);
   const [find, list] = models();
   await Promise.resolve();
+  assert.equal(list.content.rows[0].title, "Gemini Helium");
+  assert.equal(list.content.rows[0].badge, "Recommended");
   find.value = "hydrogen";
   find.oninput();
   assert.equal(list.content.rows.length, 1);
   assert.equal(list.content.rows[0].title, "Gemini 4 Hydrogen");
   assert.equal(list.content.rows[0].detail, "gemini-4-hydrogen");
   assert.equal(list.content.rows[0].value, "gemini-4-hydrogen");
+  assert.equal(list.content.rows[0].badge, false);
+});
+
+test("Antigravity account subpage lists accounts, switches, signs in, and adds an account", async () => {
+  const accounts = [
+    { id: "antigravity-cli", label: "Antigravity CLI (Default)" },
+    { id: "antigravity-acp", label: "Antigravity ACP (OpenBot)" },
+  ];
+  let settingsCalls = 0;
+  const { all, asked } = settingsPages(
+    {
+      provider: "antigravity",
+      antigravityAccount: "antigravity-cli",
+      antigravityAccounts: accounts,
+    },
+    [],
+    {
+      settings: () =>
+        ++settingsCalls === 1
+          ? new Promise(() => {})
+          : {
+              platform: "linux",
+              provider: "antigravity",
+              configured: true,
+              model: "gemini-helium",
+              antigravityAccount: "antigravity-acp",
+              antigravityAccounts: accounts,
+              languages: [],
+              permissions: {},
+              shortcutKeys: [],
+            },
+      antigravityAccounts: { accounts, active: "antigravity-cli" },
+      antigravityAccount: { ok: true, account: "antigravity-acp", accounts },
+      addAntigravityAccount: (label) => ({
+        account: "opensky-ag-work-a1b2",
+        accounts: [...accounts, { id: "opensky-ag-work-a1b2", label }],
+        signedIn: true,
+      }),
+    },
+  );
+  const [listBox, , nameInput, , actions] = all("antigravityAccounts");
+  await Promise.resolve();
+  assert.equal(listBox.content.current, "antigravity-cli");
+  assert.equal(listBox.content.rows.length, 2);
+
+  listBox.content.change("antigravity-acp");
+  assert.deepEqual(asked.at(-1), [
+    "set",
+    "antigravityAccount",
+    "antigravity-acp",
+  ]);
+
+  await actions.buttons[0].onclick();
+  assert(
+    asked.some(
+      (call) =>
+        call[0] === "antigravityAccount" &&
+        call[1] === true &&
+        call[2] === "antigravity-acp",
+    ),
+  );
+
+  nameInput.value = "Work";
+  await actions.buttons[1].onclick();
+  assert(
+    asked.some(
+      (call) => call[0] === "addAntigravityAccount" && call[1] === "Work",
+    ),
+  );
+  assert.equal(listBox.content.rows.length, 3);
+});
+
+test("Creative apps subpage displays Adobe status, installs CEP bridge, and toggles adobeScriptsMode", async () => {
+  let installed = false;
+  const status = () => ({
+    aftereffects: { installed: true, version: "2025", running: true },
+    premiere: { installed: true, version: "2025", running: false },
+    cep: { installed, upToDate: installed, debugModeEnabled: installed },
+    connected: {
+      aftereffects: { connected: true },
+      premiere: { connected: false },
+    },
+  });
+  const { open, all, asked } = settingsPages(
+    { adobeScriptsMode: "ask", lolCoach: false },
+    [],
+    {
+      adobeStatus: status,
+      installAdobeBridge: () => {
+        installed = true;
+        return {
+          ok: true,
+          installedPath: "/cep/com.opensky.adobe.bridge",
+          version: "1.0.0",
+          restartHint: "Restart After Effects or Premiere Pro.",
+        };
+      },
+      setLolCoach: (on) => ({
+        platform: "linux",
+        provider: "chatgpt",
+        languages: [],
+        permissions: {},
+        shortcutKeys: [],
+        lolCoach: on,
+      }),
+    },
+  );
+
+  const moreRows = open("more");
+  const creativeLink = moreRows.find((r) => r["data-page"] === "creative");
+  assert.equal(creativeLink.title, "Creative apps");
+  const lolRow = moreRows.find((r) => r.title === "League of Legends coach");
+  assert.equal(lolRow.on, false);
+  await lolRow.change(true);
+  assert.deepEqual(asked.at(-1), ["setLolCoach", true]);
+
+  const [statusBox, , modeSeg, note] = all("creative");
+  await new Promise(setImmediate);
+  assert.equal(statusBox.content[0].title, "After Effects");
+  assert.equal(statusBox.content[0].right, "Live Bridge Connected");
+  assert.equal(statusBox.content[1].title, "Premiere Pro");
+  assert.equal(statusBox.content[1].right, "Panel Needed");
+  assert.equal(statusBox.content[2].title, "Adobe Bridge (CEP)");
+  assert.equal(statusBox.content[2].right, "Not installed");
+
+  const installTwo = statusBox.content.at(-1);
+  assert.equal(installTwo.buttons[0].label, "Install Adobe Bridge");
+  await installTwo.buttons[0].onclick();
+  assert(asked.some((call) => call[0] === "installAdobeBridge"));
+  assert.equal(statusBox.content[2].right, "Installed");
+
+  assert.equal(modeSeg.current, "ask");
+  modeSeg.change("undoable");
+  assert.deepEqual(asked.at(-1), ["set", "adobeScriptsMode", "undoable"]);
+  assert.match(note.title, /high-risk/);
 });

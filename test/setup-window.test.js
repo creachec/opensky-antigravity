@@ -1319,3 +1319,174 @@ test("signing in to Antigravity again keeps the model somebody chose", async () 
     ]);
   }
 });
+
+test("setup-preload exposes narrow Antigravity account IPCs and blocks unknown channels", () => {
+  const { readFileSync } = require("node:fs");
+  const { runInNewContext } = require("node:vm");
+  const exposed = {};
+  const calls = [];
+  runInNewContext(
+    readFileSync(require.resolve("../app/setup-preload.js"), "utf8"),
+    {
+      require(name) {
+        assert.equal(name, "electron");
+        return {
+          ipcRenderer: {
+            on: (...args) => calls.push(["on", ...args]),
+            send: (...args) => calls.push(["send", ...args]),
+            invoke: (...args) => calls.push(["invoke", ...args]),
+          },
+          contextBridge: {
+            exposeInMainWorld: (key, value) => (exposed[key] = value),
+          },
+        };
+      },
+    },
+    { filename: "setup-preload.js" },
+  );
+  assert.deepEqual(Object.keys(exposed), ["sky"]);
+  assert.deepEqual(Object.keys(exposed.sky).sort(), ["invoke", "on", "send"]);
+  exposed.sky.invoke("antigravityAccounts");
+  exposed.sky.invoke("addAntigravityAccount", "Work");
+  exposed.sky.invoke("antigravityAccount", true, "opensky-ag-work");
+  exposed.sky.invoke("opensky:review", true);
+  exposed.sky.invoke("unknown", true);
+  assert.deepEqual(calls, [
+    ["invoke", "antigravityAccounts"],
+    ["invoke", "addAntigravityAccount", "Work"],
+    ["invoke", "antigravityAccount", true, "opensky-ag-work"],
+  ]);
+});
+
+test("Antigravity setup defaults to Gemini Helium Medium, supports account switch, add account, and effort", async () => {
+  const invokes = [];
+  const prefs = {
+    platform: "win32",
+    onboarded: true,
+    provider: "here",
+    antigravityAccount: "antigravity-cli",
+    antigravityAccounts: [
+      { id: "antigravity-cli", label: "Antigravity CLI (Default)" },
+      { id: "antigravity-acp", label: "Antigravity ACP (OpenBot)" },
+    ],
+  };
+  let effortControl;
+  let accountChoices;
+  const page = renderSetup(prefs, async (name, ...args) => {
+    invokes.push([name, ...args]);
+    if (name === "antigravityAccount") {
+      const [, accountId] = args;
+      return {
+        installed: true,
+        works: true,
+        signedIn: true,
+        account: accountId || "antigravity-cli",
+        accounts: prefs.antigravityAccounts,
+        models: [
+          { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+          { id: "gemini-helium", name: "Gemini Helium" },
+        ],
+      };
+    }
+    if (name === "addAntigravityAccount") {
+      const created = { id: "opensky-ag-work-a1b2", label: args[0] };
+      return {
+        account: created.id,
+        accounts: [...prefs.antigravityAccounts, created],
+        signedIn: true,
+        models: [{ id: "gemini-helium", name: "Gemini Helium" }],
+      };
+    }
+    if (name === "connect") {
+      return { ...prefs, provider: "antigravity", ...args[0] };
+    }
+    return new Promise(() => {});
+  });
+  const baseH = page.h;
+  const renderedNodes = [];
+  Object.assign(page, require("../app/ai"), {
+    row: (title, detail, control) => ({ kind: "row", title, detail, control }),
+    segments: (label, options, current, change) =>
+      (effortControl = { label, options, current, change }),
+    choices: (label, options, current, change) =>
+      (accountChoices = { label, options, current, change }),
+    h(tag, props, ...children) {
+      const node = Object.assign(baseH(tag, props, ...children), {
+        tag,
+        props: props || {},
+        children,
+        value: "",
+        replaceChildren(...items) {
+          this.children = items;
+          renderedNodes.push(...items);
+        },
+      });
+      return node;
+    },
+  });
+
+  page.emit("go", "antigravity");
+  await new Promise(setImmediate);
+
+  // Defaults to Gemini Helium + Medium effort + active discovered account.
+  assert.equal(effortControl.current, "medium");
+  assert.deepEqual(
+    effortControl.options.map(([id]) => id),
+    ["low", "medium", "high", "xhigh"],
+  );
+  assert.equal(accountChoices.current, "antigravity-cli");
+  assert.equal(accountChoices.options.length, 2);
+
+  // Switching account re-probes with the selected account ID.
+  accountChoices.change("antigravity-acp");
+  await new Promise(setImmediate);
+  assert.deepEqual(invokes.at(-1), [
+    "antigravityAccount",
+    false,
+    "antigravity-acp",
+  ]);
+
+  // Changing effort updates the payload passed to connect.
+  effortControl.change("high");
+
+  // Adding a new account uses inline input and invokes addAntigravityAccount.
+  const findButton = (nodes, text) => {
+    for (const node of nodes) {
+      if (!node || typeof node !== "object") continue;
+      if (node.tag === "button.btn.sec.sm" && node.children?.[0] === text)
+        return node;
+      if (Array.isArray(node.children)) {
+        const hit = findButton(node.children, text);
+        if (hit) return hit;
+      }
+    }
+  };
+  const findInput = (nodes) => {
+    for (const node of nodes) {
+      if (!node || typeof node !== "object") continue;
+      if (node.tag === "input.field.short") return node;
+      if (Array.isArray(node.children)) {
+        const hit = findInput(node.children);
+        if (hit) return hit;
+      }
+    }
+  };
+  findButton(renderedNodes, "Add account").props.onclick();
+  const field = findInput(renderedNodes);
+  assert.ok(field, "inline account name input should render");
+  field.value = "Work";
+  await findButton(renderedNodes, "Sign in").props.onclick();
+  assert.deepEqual(invokes.at(-1), ["addAntigravityAccount", "Work"]);
+
+  // Confirming passes model (gemini-helium), account, and effort into connect.
+  await page.button.onclick();
+  assert.deepEqual(JSON.parse(JSON.stringify(invokes.at(-1))), [
+    "connect",
+    {
+      connection: "antigravity",
+      model: "gemini-helium",
+      antigravityAccount: "opensky-ag-work-a1b2",
+      antigravityEffort: "high",
+    },
+  ]);
+});

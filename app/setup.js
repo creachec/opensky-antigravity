@@ -559,6 +559,8 @@ const screens = {
       tr("Pick the best model on your plan"),
       tr("Needs to see the screen and answer quickly"),
     );
+    const accountBox = h("div");
+    const effortBox = h("div");
     const next = primary(tr("Use Antigravity"), null, { disabled: true });
     show(
       copy(
@@ -568,46 +570,45 @@ const screens = {
         ),
         true,
       ),
-      h(".card.in.d2", null, check, sign, pick),
+      h(".card.in.d2", null, check, sign, pick, accountBox, effortBox),
       foot(next),
     );
     const mine = token;
     const current = () => mine === token;
-    try {
-      let state = await sky.invoke("antigravityAccount", false);
-      if (!current()) return;
-      if (state?.missing)
-        throw Error("Install the Antigravity CLI first, then try again.");
-      if (state?.outdated)
-        throw Error(
-          "This needs a newer Antigravity CLI. Update agy and try again.",
-        );
-      if (!state?.ok) {
-        if (state?.signedIn === false) {
-          check.state("ok", tr("Antigravity CLI is ready"));
-          sign.state("go", tr("Waiting for you"));
-          state = await sky.invoke("antigravityAccount", true);
-          if (!current()) return;
-          if (state?.missing)
-            throw Error("Install the Antigravity CLI first, then try again.");
-          if (state?.outdated)
-            throw Error(
-              "This needs a newer Antigravity CLI. Update agy and try again.",
-            );
-          if (!state?.ok)
-            throw Error(
-              state?.error ||
-                "Antigravity did not finish signing in. Try again.",
-            );
-        } else {
-          throw Error(state?.error || "Antigravity request failed.");
-        }
-      } else {
-        check.state("ok", tr("Antigravity CLI is ready"));
-      }
-      sign.state("ok", tr("Signed in with Antigravity"));
-      pick.state("go");
-      const models = Array.isArray(state.models) ? state.models : [];
+    let selectedAccount = prefs.antigravityAccount || "";
+    let selectedEffort =
+      prefs.antigravityEffort ||
+      (typeof defaultAntigravityEffort === "string"
+        ? defaultAntigravityEffort
+        : "medium");
+    let accounts = Array.isArray(prefs.antigravityAccounts)
+      ? prefs.antigravityAccounts.slice()
+      : [];
+    let efforts =
+      typeof antigravityEfforts !== "undefined" &&
+      Array.isArray(antigravityEfforts)
+        ? antigravityEfforts.slice()
+        : [
+            { id: "low", name: "Low" },
+            { id: "medium", name: "Medium", recommended: true },
+            { id: "high", name: "High" },
+            { id: "xhigh", name: "Extra" },
+          ];
+    let chosenModel = null;
+    let addingAccount = false;
+    let addPending = false;
+    let addError = "";
+    let probeSeq = 0;
+
+    function applyReady(state) {
+      if (Array.isArray(state?.accounts) && state.accounts.length)
+        accounts = state.accounts.slice();
+      if (typeof state?.account === "string") selectedAccount = state.account;
+      else if (!selectedAccount && accounts.length)
+        selectedAccount = accounts[0].id;
+      if (Array.isArray(state?.efforts) && state.efforts.length)
+        efforts = state.efforts.slice();
+      const models = Array.isArray(state?.models) ? state.models : [];
       // Signing in again doesn't change the model somebody chose.
       const chosen = prefs.models?.antigravity;
       const best =
@@ -616,22 +617,30 @@ const screens = {
           .find(Boolean) || models[0];
       if (!best)
         throw Error("Your plan has no model that can see the screen yet.");
+      chosenModel = best;
       const label = best.name || modelName(best.id);
-      pick.state("ok", label);
+      pick.state(
+        "ok",
+        best.id === "gemini-helium" ? label + " · " + tr("Recommended") : label,
+      );
       pick.querySelector("small").textContent = tr(
         best.id === chosen
           ? "Opensky keeps {model}. You can change it in Settings."
           : "Opensky picked {model}. You can change it in Settings.",
         { model: label },
       );
+      renderAccounts();
+      renderEffort();
       next.onclick = async () => {
-        if (!current() || next.disabled) return;
+        if (!current() || next.disabled || !chosenModel) return;
         next.disabled = true;
         next.textContent = tr("Checking…");
         try {
           const saved = await sky.invoke("connect", {
             connection: "antigravity",
-            model: best.id,
+            model: chosenModel.id,
+            antigravityAccount: selectedAccount,
+            antigravityEffort: selectedEffort,
           });
           if (!current()) return;
           if (!saved) {
@@ -647,9 +656,225 @@ const screens = {
       };
       next.disabled = false;
       next.focus();
-    } catch (error) {
-      if (current()) go("antigravity", reason(error));
     }
+
+    function renderEffort() {
+      if (
+        typeof effortBox.replaceChildren !== "function" ||
+        typeof segments !== "function"
+      )
+        return;
+      const control = segments(
+        tr("Default effort"),
+        efforts.map((e) => [e.id, tr(e.name)]),
+        selectedEffort,
+        (value) => {
+          selectedEffort = value;
+        },
+      );
+      const effortRow =
+        typeof row === "function"
+          ? row(
+              tr("Default effort"),
+              tr("Helium · Medium is recommended"),
+              control,
+            )
+          : h(
+              ".ln",
+              null,
+              words(tr("Default effort"), tr("Helium · Medium is recommended")),
+              h("span.r", null, control),
+            );
+      effortBox.replaceChildren(effortRow);
+    }
+
+    function renderAccounts() {
+      if (typeof accountBox.replaceChildren !== "function") return;
+      if (!accounts.length && !addingAccount) {
+        accountBox.replaceChildren();
+        return;
+      }
+      const active =
+        accounts.find((a) => a.id === selectedAccount) || accounts[0];
+      const header = h(
+        ".ln",
+        null,
+        words(
+          tr("Account"),
+          active?.label ||
+            active?.id ||
+            tr("Choose which Antigravity account to use"),
+        ),
+        h(
+          "span.r",
+          null,
+          h(
+            "button.btn.sec.sm",
+            {
+              disabled: addPending,
+              onclick: () => {
+                addingAccount = !addingAccount;
+                addError = "";
+                renderAccounts();
+              },
+            },
+            tr(addingAccount ? "Cancel" : "Add account"),
+          ),
+        ),
+      );
+      const nodes = [header];
+      if (accounts.length > 0 && typeof choices === "function") {
+        nodes.push(
+          choices(
+            tr("Account"),
+            accounts.map((a) => ({
+              value: a.id,
+              title: a.label || a.id,
+              detail: a.label && a.label !== a.id ? a.id : "",
+            })),
+            selectedAccount || accounts[0].id,
+            (id) => {
+              if (id === selectedAccount) return;
+              selectedAccount = id;
+              probe(id, false);
+            },
+          ),
+        );
+      }
+      if (addingAccount) {
+        const nameField = h("input.field.short", {
+          type: "text",
+          "aria-label": tr("Account name"),
+          placeholder: tr("Account name (for example, Work)"),
+          maxlength: 48,
+          autocomplete: "off",
+          spellcheck: "false",
+        });
+        const submitAdd = async () => {
+          if (addPending || !current()) return;
+          const label = nameField.value.trim();
+          if (!label) {
+            addError = tr("Enter a name for the new account.");
+            renderAccounts();
+            return;
+          }
+          addPending = true;
+          addError = "";
+          next.disabled = true;
+          sign.state("go", tr("Waiting for you"));
+          renderAccounts();
+          try {
+            const added = await sky.invoke("addAntigravityAccount", label);
+            if (!current()) return;
+            addingAccount = false;
+            addPending = false;
+            if (Array.isArray(added?.accounts))
+              accounts = added.accounts.slice();
+            if (typeof added?.account === "string")
+              selectedAccount = added.account;
+            if (
+              added?.signedIn !== false &&
+              Array.isArray(added?.models) &&
+              added.models.length
+            ) {
+              sign.state("ok", tr("Signed in with Antigravity"));
+              applyReady(added);
+            } else {
+              await probe(selectedAccount, false);
+            }
+          } catch (error) {
+            if (!current()) return;
+            addPending = false;
+            addError = tr(reason(error));
+            next.disabled = !chosenModel;
+            renderAccounts();
+          }
+        };
+        nameField.onkeydown = (event) => {
+          if (event.key === "Enter") submitAdd();
+        };
+        nodes.push(
+          nameField,
+          h(
+            ".chips",
+            null,
+            h(
+              "button.btn.sec.sm",
+              { disabled: addPending, onclick: submitAdd },
+              tr(addPending ? "Checking…" : "Sign in"),
+            ),
+          ),
+        );
+        if (addError) nodes.push(h("p.tip.warn", { role: "alert" }, addError));
+      }
+      accountBox.replaceChildren(...nodes);
+    }
+
+    async function probe(accountId, interactive = false) {
+      const run = ++probeSeq;
+      const alive = () => current() && run === probeSeq;
+      next.disabled = true;
+      sign.state("go", tr("Checking…"));
+      try {
+        const invokeArgs = accountId ? [interactive, accountId] : [interactive];
+        let state = await sky.invoke("antigravityAccount", ...invokeArgs);
+        if (!alive()) return;
+        const isMissing = (s) => Boolean(s?.missing || s?.installed === false);
+        const isOutdated = (s) => Boolean(s?.outdated);
+        const isOk = (s) =>
+          Boolean(s?.ok ?? (s?.works !== false && s?.signedIn === true));
+        if (isMissing(state))
+          throw Error("Install the Antigravity CLI first, then try again.");
+        if (isOutdated(state))
+          throw Error(
+            "This needs a newer Antigravity CLI. Update agy and try again.",
+          );
+        if (!isOk(state)) {
+          if (state?.signedIn === false && !interactive) {
+            check.state("ok", tr("Antigravity CLI is ready"));
+            sign.state("go", tr("Waiting for you"));
+            const signInArgs = accountId ? [true, accountId] : [true];
+            state = await sky.invoke("antigravityAccount", ...signInArgs);
+            if (!alive()) return;
+            if (isMissing(state))
+              throw Error("Install the Antigravity CLI first, then try again.");
+            if (isOutdated(state))
+              throw Error(
+                "This needs a newer Antigravity CLI. Update agy and try again.",
+              );
+            if (!isOk(state))
+              throw Error(
+                state?.error ||
+                  "Antigravity did not finish signing in. Try again.",
+              );
+          } else {
+            throw Error(state?.error || "Antigravity request failed.");
+          }
+        } else {
+          check.state("ok", tr("Antigravity CLI is ready"));
+        }
+        sign.state("ok", tr("Signed in with Antigravity"));
+        pick.state("go");
+        applyReady(state);
+        if (!accounts.length) {
+          Promise.resolve(sky.invoke("antigravityAccounts"))
+            .then((res) => {
+              if (!alive() || !res) return;
+              if (Array.isArray(res.accounts) && res.accounts.length) {
+                accounts = res.accounts.slice();
+                if (!selectedAccount && typeof res.active === "string")
+                  selectedAccount = res.active;
+                renderAccounts();
+              }
+            })
+            .catch(() => {});
+        }
+      } catch (error) {
+        if (alive()) go("antigravity", reason(error));
+      }
+    }
+
+    await probe(selectedAccount, false);
   },
   async local() {
     const memory = line("", tr("Enough memory"), " ");

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opensky Studio Bridge</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="panel" id="panel-root">
+      <header class="header">
+        <h1 class="title">Opensky Studio Bridge</h1>
+        <span class="badge" id="host-badge">Host</span>
+      </header>
+
+      <section class="card" aria-live="polite" aria-atomic="true">
+        <div class="status-row">
+          <span class="st go" id="status-dot" aria-hidden="true"></span>
+          <div class="status-copy">
+            <div class="status-title" id="status-title">Starting bridge</div>
+            <div class="status-detail" id="status-detail">
+              Looking for Opensky on this computer.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card meta" aria-label="Bridge details">
+        <div class="row">
+          <span class="label">Endpoint</span>
+          <span class="value mono" id="endpoint-value">Not connected</span>
+        </div>
+        <div class="row">
+          <span class="label">Host script</span>
+          <span class="value" id="host-script-value">Loading</span>
+        </div>
+        <div class="row">
+          <span class="label">Tasks run</span>
+          <span class="value" id="jobs-count-value">0</span>
+        </div>
+        <div class="row">
+          <span class="label">Last task</span>
+          <span class="value" id="last-task-value">None yet</span>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button class="btn sec" id="ping-btn" type="button">Check host</button>
+        <button class="btn pri" id="reconnect-btn" type="button">
+          Reconnect
+        </button>
+      </div>
+
+      <p class="note" id="bridge-note">
+        Stays connected on this computer while Opensky is running.
+      </p>
+    </main>
+
+    <script src="./CSInterface.js"></script>
+    <script src="./panel.js"></script>
+  </body>
+</html>
