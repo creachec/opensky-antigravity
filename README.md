@@ -1,31 +1,70 @@
 <p align="center">
-  <a href="https://saadkamal.github.io/opensky/"><img src="docs/social.png" width="600" alt="Opensky — Your computer, by voice. Open source. Use your ChatGPT plan, your own key or local AI."></a>
+  <a href="https://github.com/creachec/opensky-antigravity"><img src="docs/social.png" width="600" alt="Opensky — Antigravity Edition. Your computer, by voice. With Google Antigravity, Adobe Premiere &amp; After Effects Co-Editor, PT-BR and League of Legends 2026 Coach."></a>
 </p>
 
-# The best open-source alternative to OpenAI Skydive
+# Opensky — Antigravity Edition
 
-**Opensky is a free AI desktop agent for macOS, Windows and Linux.** Tell it what to do by voice or text. It can open apps, point to buttons, click, scroll and type across windows. Sign in with ChatGPT, use your own API key, or [keep everything on your computer](docs/local.md). Voice works as soon as you install it.
+**Opensky — Antigravity Edition** is an enhanced fork of [saadkamal/opensky](https://github.com/saadkamal/opensky) (`v0.9.21`) — the free, open-source AI desktop agent for Windows, macOS and Linux. Tell it what to do by voice or text: point to buttons, click, drag, scroll, type, edit timelines in Adobe Premiere Pro & After Effects, or get real-time read-only coaching in League of Legends.
 
-**[Download Opensky](#download)** · [33-second demo](https://saadkamal.github.io/opensky/#demo) · [Quick start](#quick-start) · [Compare with Skydive](#opensky-vs-openai-skydive) · [FAQ](#frequently-asked-questions) · [74 languages](docs/languages/README.md)
+**[Download (`v0.9.21-antigravity.1`)](#download)** · [What’s new in this fork](#whats-new-in-opensky---antigravity) · [Português (Brasil)](docs/languages/pt-BR.md) · [Quick start](#quick-start) · [Choose a connection](#choose-a-connection) · [Build from source](#build-from-source)
 
-**📣 [Thank you, and where I want to take Opensky](ANNOUNCEMENT.md).** A note from Saad to everyone who’s using Opensky or helping to build it.
-
-[Community discussions](https://github.com/saadkamal/opensky/discussions) · [Roadmap and where to help](ROADMAP.md) · [Product guide](PRODUCT.md) · [Every screen](design/SCREENS.md) · [Contributing](CONTRIBUTING.md) · [Security and privacy](SECURITY.md) · [How decisions are made](GOVERNANCE.md)
+[Fork releases](https://github.com/creachec/opensky-antigravity/releases) · [Upstream Opensky](https://github.com/saadkamal/opensky) · [Product guide](PRODUCT.md) · [Every screen](design/SCREENS.md) · [Contributing](CONTRIBUTING.md) · [Security and privacy](SECURITY.md) · [74 languages](docs/languages/README.md)
 
 <p align="center">
   <a href="https://saadkamal.github.io/opensky/#demo"><img src="docs/demo/opensky.gif" width="640" alt="Asked to pull up reviews for a pink camera, Opensky opens the review and spots that it covers the white version."></a>
 </p>
 
-**“Can you pull up the reviews?”** I was shopping for a pink camera. Opensky found the only review and pointed out that it was for the white version. [How I recorded it](#shopping-by-voice).
+**“Can you pull up the reviews?”** Upstream demo: Opensky found the only review and pointed out that it was for the white version. [How it was recorded](#shopping-by-voice).
 
 <p align="center">
-  <a href="https://github.com/saadkamal/opensky/actions/workflows/ci.yml"><img alt="Build and test" src="https://github.com/saadkamal/opensky/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/saadkamal/opensky/releases"><img alt="GitHub release" src="https://img.shields.io/github/v/release/saadkamal/opensky?color=2768ed&amp;label=download"></a>
+  <a href="https://github.com/creachec/opensky-antigravity/releases"><img alt="Fork release" src="https://img.shields.io/github/v/release/creachec/opensky-antigravity?include_prereleases&amp;color=2768ed&amp;label=release"></a>
+  <a href="https://github.com/saadkamal/opensky/releases/tag/v0.9.21"><img alt="Upstream base" src="https://img.shields.io/badge/upstream-v0.9.21-165d74"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-1767d6"></a>
-  <a href="docs/linux.md"><img alt="Omarchy setup" src="https://img.shields.io/badge/Omarchy-Hyprland-165d74"></a>
+  <a href="docs/languages/pt-BR.md"><img alt="Interface PT-BR" src="https://img.shields.io/badge/UI-100%25%20PT--BR-0f7b4b"></a>
 </p>
 
+## What’s new in Opensky - Antigravity
+
+Everything from upstream Opensky `0.9.21`, plus four major additions built with zero extra npm dependencies and verified across **2,243 automated tests**:
+
+### 1. Google Antigravity Multi-Account & Effort Control (ACP v1)
+
+- **Official `agy acp` integration (`v1.5+`)** with strict four-layer tool isolation: an ephemeral loopback Streamable HTTP MCP server exposes only `opensky_desktop` so Antigravity can never run shell or file tools outside Opensky’s approval guard.
+- **Multi-account switcher:** choose, switch between, or add isolated Antigravity accounts (`agy acp --app-data-dir <id>`) directly in Setup and **Settings → Your AI**, with per-account session recovery.
+- **Effort selector:** pick **Low / Medium / High / Extra** reasoning effort in Setup and Settings — **Gemini Helium · Medium** is recommended by default.
+
+### 2. Co-Editor for Adobe Premiere Pro & After Effects + Native Drag
+
+- **Smooth interpolated `drag` & pro input:** native drag across Windows, macOS and Linux (left/right/middle buttons, `shift`/`alt`/`ctrl`/`meta`/`primary` modifiers, guaranteed mouse-up release), `middle_click`, horizontal scroll (`dx`), modifier scroll (`Alt+Scroll` timeline zoom), pro keys (`F1`–`F12`, `` ` ``, `\`, `;`, `'`, numpad), `zoom` drag coordinate translation, and native app launch for Premiere Pro, After Effects, Media Encoder and Photoshop.
+- **Secure Adobe CEP Bridge + ExtendScript:** loopback-only HTTP bridge (`127.0.0.1:0`, 32-byte Bearer token with `timingSafeEqual`, Origin rejection, HTTP `410` on expired jobs), unified `com.opensky.adobe.bridge` CEP extension (**Window → Extensions → Opensky Studio Bridge**) for Premiere Pro & After Effects (preserving other installed CEP extensions), plus `AfterFX.exe -r` CLI fallback.
+- **Safe inspection, scripting & 30 built-in recipes:** read-only `adobe_inspect`, ES3-strict `adobe_script` with automatic `UndoGroup` in After Effects and hardened static security checks, **30 ready-to-use recipes** (18 After Effects + 12 Premiere Pro), local voice/text editing shortcuts in PT-BR and EN when Premiere or AE is focused, a **Creative Apps** settings section with 1-click CEP installation, and trajectory/script previews inside the approval dialog.
+
+### 3. 100% Brazilian Portuguese (`pt-BR`) Interface
+
+- Complete UI localization (**867 strings**) across onboarding, floating bar, approval cards, Settings, Creative Apps, and LoL Coach, with automatic `pt*` OS locale detection and local Portuguese voice/text commands.
+
+### 4. League of Legends Real-Time Coach (Season 2026) — Opt-in
+
+- **On-demand activation:** off by default; toggle by voice or text (`"ligar modo lol"`, `"desligar modo lol"`, `"modo lol mid de ahri"`) or under **Settings → More → League of Legends Coach**.
+- **Low-latency mode & crimson gradient bar:** automatically switches to **Gemini Helium · Low** for fast callouts (restoring your previous model and effort on exit) and smoothly transitions the floating bar to a crimson red gradient theme.
+- **Strictly read-only:** never clicks, drags or types into the game across any provider; pressing **Stop** immediately pauses the proactive screen watcher.
+- **Role-adapted 2026 playbooks & live build research:** dedicated guidance for **Top, Jungle, Mid, ADC and Support** covering gank windows, roaming, wave control, recalls, Control Wards/Faelights, 2026 Role Quests (ADC 7th boot slot, Support `V` Control Ward slot, Top level 20 cap & Unleashed TP, Mid Tier-3 boots), Season 2026 timers (`0:30` minions, `0:55` buffs, `2:55` Scuttle, `5:00` Dragon, `8:00` Voidgrubs, `20:00` Baron — no removed mechanics like Atakhan/Feats), and live Riot Data Dragon + meta build/rune lookup with prompt-injection hardening.
+
 ## Download
+
+### Opensky - Antigravity (`v0.9.21-antigravity.1`)
+
+[Release v0.9.21-antigravity.1](https://github.com/creachec/opensky-antigravity/releases/tag/v0.9.21-antigravity.1) · [SHA-256 checksums](https://github.com/creachec/opensky-antigravity/releases/download/v0.9.21-antigravity.1/SHA256SUMS) · [Build from source](#build-from-source)
+
+| Desktop | Download | First launch |
+| --- | --- | --- |
+| Windows · x64 | [**Windows installer (.exe)**](https://github.com/creachec/opensky-antigravity/releases/download/v0.9.21-antigravity.1/Opensky-Antigravity-0.9.21-antigravity.1-win-x64-Setup.exe) · [**Portable ZIP**](https://github.com/creachec/opensky-antigravity/releases/download/v0.9.21-antigravity.1/Opensky-Antigravity-0.9.21-antigravity.1-win-x64.zip) | Run Setup, or extract the ZIP and open `Opensky.exe`. To run side-by-side with official Opensky, pass `--user-data-dir="%APPDATA%\opensky-antigravity"`. |
+| macOS & Linux | [Build from source](#build-from-source) | Clone `creachec/opensky-antigravity` and run `npm ci --ignore-scripts && npm start` (or `npm run dist`). |
+
+> [!NOTE]
+> Fork builds are unsigned community releases built from `creachec/opensky-antigravity` (`v0.9.21-antigravity.1`). Compare the [SHA-256 checksums](https://github.com/creachec/opensky-antigravity/releases/download/v0.9.21-antigravity.1/SHA256SUMS) after downloading. For Adobe Premiere Pro & After Effects scripting, open **Settings → Creative Apps** to install the bundled CEP panel, then open **Window → Extensions → Opensky Studio Bridge** inside Premiere or After Effects.
+
+### Upstream Opensky 0.9.21 (signed macOS, Windows & Linux builds)
 
 [Opensky 0.9.21](https://github.com/saadkamal/opensky/releases/tag/v0.9.21) · [SHA-256 checksums](https://github.com/saadkamal/opensky/releases/download/v0.9.21/SHA256SUMS) · [Build from source](#build-from-source)
 
@@ -35,7 +74,7 @@
 | Windows · x64         | [**Windows installer (.exe)**](https://github.com/saadkamal/opensky/releases/download/v0.9.21/Opensky-0.9.21-win-x64-Setup.exe) · [ZIP](https://github.com/saadkamal/opensky/releases/download/v0.9.21/Opensky-0.9.21-win-x64.zip) | Run Setup. For the ZIP, extract the whole folder and open `Opensky.exe`.                                                 |
 | Linux · x64           | [**AppImage**](https://github.com/saadkamal/opensky/releases/download/v0.9.21/Opensky-0.9.21-linux-x64.AppImage) · [tar.gz](https://github.com/saadkamal/opensky/releases/download/v0.9.21/Opensky-0.9.21-linux-x64.tar.gz)        | Install the [desktop tools](docs/linux.md) and make the AppImage executable. For tar.gz, extract it and run `./opensky`. |
 
-**The Mac and Windows downloads are signed.** Apple also notarized the Mac app and disk image.
+**The upstream Mac and Windows downloads are signed.** Apple also notarized the Mac app and disk image.
 
 **A Windows PC with an ARM processor?** Use the same Windows download. It includes ARM programs for speech and the private AI, and Opensky picks them by itself.
 
@@ -120,7 +159,7 @@ Where global shortcuts work, press <kbd>Esc</kbd> during a task to stop. Press i
   <a href="docs/languages/README.md"><strong>All languages →</strong></a>
 </p>
 
-Onboarding, settings, and the main controls follow your operating system’s preferred language, with English as the fallback. The app includes English, Korean, Simplified Chinese and Traditional Chinese.
+Onboarding, settings, and the main controls follow your operating system’s preferred language, with English as the fallback. This fork includes **English, Brazilian Portuguese (`pt-BR`), Korean, Simplified Chinese and Traditional Chinese**.
 
 For Chinese, an explicit script (`zh-Hans` or `zh-Hant`) takes priority. Otherwise Taiwan, Hong Kong, and Macao use Traditional Chinese and other Chinese locales use Simplified Chinese.
 
@@ -243,6 +282,7 @@ Choose an AI in setup, or change it later under **Settings → Your AI**. The on
 
 | In setup | How it works | What you need |
 | --- | --- | --- |
+| Use Google Antigravity | Connects via the official `agy acp` (ACP v1) protocol with four-layer tool isolation (only `opensky_desktop` is exposed). Supports multiple isolated accounts and effort levels (**Gemini Helium · Medium** recommended). | Antigravity CLI (`agy` v1.5+) installed and signed in. |
 | Use ChatGPT | Speech becomes text on your computer by default, and exact navigation and screenshot commands stay there. Other requests send the text and a screenshot. If [speech to text is off](#who-hears-my-voice), ChatGPT gets your voice clip instead. | A ChatGPT account. Opensky gets OpenAI’s sign-in program for you if you don’t have Codex or yours is too old. |
 | Keep it on this Mac or this PC | Qwen3-VL 2B and speech recognition both run on your computer. | A 1.9 GB download, once. Mac and Windows. |
 | API key · OpenAI | Sends text and a screenshot on demand, with storage turned off. Starts with `gpt-6.1-terra`. **Live conversation** uses `gpt-realtime-2.1`. | [OpenAI API key](https://platform.openai.com/api-keys). Billed separately from ChatGPT. |
@@ -256,6 +296,7 @@ Choose an AI in setup, or change it later under **Settings → Your AI**. The on
 <details>
 <summary>Signing in, changing models and tuning voice speed</summary>
 
+- **Google Antigravity.** Choose **Use Google Antigravity** in setup or under **Settings → Your AI**. Switch between existing accounts or add isolated profiles (`agy acp --app-data-dir`), and pick your default reasoning effort (**Low / Medium / High / Extra** — **Gemini Helium · Medium** recommended).
 - **ChatGPT.** Press **Use ChatGPT** and sign in. If you already use Codex, Opensky uses that sign-in. On supported models such as [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra), **Settings → Your AI → Speed → Fast** shortens the pause before sending a direct voice clip from 1.2 to 0.9 seconds. It uses more of your plan. A failed request never switches you to API billing.
 - **Another model.** Open **Settings → Your AI**. Opensky suggests a few. Choose **More models** to browse the rest. On a local server, Opensky checks a new model when you select it.
 - **Live conversation.** Turn it on under **Settings → Your AI**. Your voice and screen go to that company until you stop, and it costs more. **Stop** ends both. Replies appear as text in the bar.
@@ -302,6 +343,8 @@ Try `open downloads`, `next tab`, `zoom in`, `double click` and `bold the select
 | `label Look here`                                 | Show a temporary label on the screen.                        |
 | `screenshot`                                      | Copy the screen to the clipboard, replacing its contents.    |
 | `record 3`                                        | Save a silent WebM in Movies or Videos. Choose 1–15 seconds. |
+| `ligar modo lol` · `desligar modo lol`            | Toggle the read-only League of Legends 2026 Coach (crimson gradient bar + Gemini Helium · Low). |
+| `corta aqui` · `toca` · `pré-compor` (in Premiere/AE) | Run instant local Premiere Pro / After Effects editing shortcuts without waiting for a model call. |
 
 I ran `label` 20 times on an Apple Silicon Mac with the bar already open. The median was **7.7 ms** and the 95th percentile was **10.1 ms** from submission to the overlay update, before the screen refreshed. Try `npm run smoke` on your machine.
 
@@ -359,8 +402,8 @@ Try **“Point to the mute button.”** Opensky can mark the control on screen. 
 Use Node.js 24 and npm. On Linux, install the [desktop tools](docs/linux.md) first.
 
 ```sh
-git clone https://github.com/saadkamal/opensky.git
-cd opensky
+git clone https://github.com/creachec/opensky-antigravity.git
+cd opensky-antigravity
 node scripts/check-lockfile.js
 npm ci --ignore-scripts
 npm start

@@ -4,11 +4,11 @@
   <a href="https://saadkamal.github.io/opensky/"><img src="../social.png" width="600" alt="Opensky"></a>
 </p>
 
-# Opensky — A melhor alternativa de código aberto ao OpenAI Skydive
+# Opensky — Antigravity Edition
 
-**O Opensky é um agente de IA gratuito para macOS, Windows e Linux.** Peça por voz ou texto para abrir aplicativos, clicar em botões e digitar em janelas diferentes. Use o [ChatGPT](#connections) pelo Codex ou escolha o [Gemini Live](#connections). Com o [Ollama](#local) e o [Whisper](#local), você pode trabalhar offline.
+**Fork aprimorado do [saadkamal/opensky](https://github.com/saadkamal/opensky) (`v0.9.21`)** — o agente de IA gratuito e código aberto para Windows, macOS e Linux. Peça por voz ou texto para abrir aplicativos, clicar, arrastar, rolar e digitar em janelas diferentes, editar no **Adobe Premiere Pro & After Effects** ou ativar o **Coach em tempo real de League of Legends (Season 2026)**.
 
-**[Download e instalação](#download)** · [Demonstração · 33 s](https://saadkamal.github.io/opensky/#demo) · [Primeira execução](#quick-start) · [Opensky e OpenAI Skydive](#compare)
+**[Download (`v0.9.21-antigravity.1`)](#download)** · [Novidades do fork](#antigravity) · [Demonstração · 33 s](https://saadkamal.github.io/opensky/#demo) · [Primeira execução](#quick-start) · [Opensky e OpenAI Skydive](#compare)
 
 <p align="center">
   <a href="https://saadkamal.github.io/opensky/#demo"><img src="../demo/opensky.gif" width="640" alt="Demonstração · 33 s"></a>
@@ -18,9 +18,29 @@
 
 [Escolha da conexão](#connections) · [Modelos locais](#local) · [Latência e arquitetura](#latency) · [Custos](#costs) · [Compilação a partir do código-fonte](#build-from-source)
 
+<a id="antigravity"></a>
+
+## Novidades no Opensky - Antigravity
+
+- **Google Antigravity multi-conta + seletor de esforço (ACP v1):** integração oficial com `agy acp` (`v1.5+`) com isolamento de ferramentas em 4 camadas (apenas `opensky_desktop`), alternância/adição de contas isoladas e escolha de esforço padrão (**Gemini Helium · Médio** recomendado).
+- **Co-Editor Adobe Premiere Pro & After Effects + Drag nativo:** ação `drag` suavizada com botões esquerdo/direito/meio e modificadores, scroll horizontal e `Alt+Scroll`, teclas pro (`F1`–`F12`, numpad), ponte HTTP loopback segura + extensão CEP unificada (**Janela → Extensões → Opensky Studio Bridge**), fallback CLI `AfterFX.exe -r`, inspeção `adobe_inspect`, scripts ES3 seguros com `UndoGroup` (`adobe_script`), **30 receitas prontas** (18 AE + 12 Premiere), comandos de voz locais em PT-BR/EN e painel **Aplicativos criativos** nas Configurações.
+- **Interface 100% em Português Brasileiro (`pt-BR`):** todas as **867 strings** traduzidas com detecção automática do idioma do sistema e comandos locais em português.
+- **Modo Coach de League of Legends (Season 2026) — opt-in:** desligado por padrão; ligue sob demanda com `"ligar modo lol"` ou `"modo lol mid de ahri"`. Alterna automaticamente para **Gemini Helium · Baixo**, aplica transição em **degradê vermelho carmesim** na barra, opera estritamente em **somente leitura** (nunca clica nem digita no jogo), adapta o coaching por rota (**Top, Jungle, Mid, ADC, Support**) com timers/Role Quests de 2026 e pesquisa build/runas via Data Dragon + meta.
+
 <a id="download"></a>
 
 ## Download e instalação
+
+### Opensky - Antigravity (`v0.9.21-antigravity.1`)
+
+[Release v0.9.21-antigravity.1](https://github.com/creachec/opensky-antigravity/releases/tag/v0.9.21-antigravity.1) · [SHA-256](https://github.com/creachec/opensky-antigravity/releases/download/v0.9.21-antigravity.1/SHA256SUMS) · [Compilação a partir do código-fonte](#build-from-source)
+
+| Plataforma | Download | Instalação |
+| --- | --- | --- |
+| Windows · x64 | [**Setup.exe**](https://github.com/creachec/opensky-antigravity/releases/download/v0.9.21-antigravity.1/Opensky-Antigravity-0.9.21-antigravity.1-win-x64-Setup.exe) · [**ZIP portátil**](https://github.com/creachec/opensky-antigravity/releases/download/v0.9.21-antigravity.1/Opensky-Antigravity-0.9.21-antigravity.1-win-x64.zip) | Execute `Setup.exe` ou extraia o ZIP e abra `Opensky.exe`. Para rodar ao lado do Opensky oficial, use `--user-data-dir="%APPDATA%\opensky-antigravity"`. |
+| macOS & Linux | [Compilação a partir do código-fonte](#build-from-source) | Clone `creachec/opensky-antigravity` e rode `npm ci --ignore-scripts && npm start`. |
+
+### Opensky upstream 0.9.21 (assinados · macOS, Windows e Linux)
 
 [Opensky 0.9.21](https://github.com/saadkamal/opensky/releases/tag/v0.9.21) · [SHA-256](https://github.com/saadkamal/opensky/releases/download/v0.9.21/SHA256SUMS) · [Compilação a partir do código-fonte](#build-from-source)
 
@@ -118,6 +138,7 @@ Os pedidos mais longos dependem do modelo. Para a fala offline use Whisper multi
 
 | **Settings → Your AI** | Escolha da conexão |
 | --- | --- |
+| **Usar Google Antigravity** | Conta Google Antigravity via `agy acp` (multi-conta, esforço configurável, **Gemini Helium · Médio** recomendado). |
 | **Use ChatGPT** | Usa o seu plano do ChatGPT. |
 | **Keep it on this Mac** / **this PC** | Privado e grátis depois de um único download de 1.9 GB. |
 | **Use an API key** | OpenAI · Google · OpenRouter · Vercel · DeepSeek · TrustedRouter |
@@ -215,8 +236,8 @@ O aplicativo, os testes e os pacotes foram feitos com [GPT-6.3 Astra](https://de
 Use Node.js 24 e npm. No Linux, instale as ferramentas de desktop primeiro. [Guia de Linux](../linux.md)
 
 ```sh
-git clone https://github.com/saadkamal/opensky.git
-cd opensky
+git clone https://github.com/creachec/opensky-antigravity.git
+cd opensky-antigravity
 npm ci
 npm start
 ```
