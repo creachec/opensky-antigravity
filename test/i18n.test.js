@@ -28,24 +28,17 @@ test("Portuguese locales select pt-BR, survive a second lookup, and support voic
   assert.equal(translate("pt-BR", "Start listening"), "Começar a ouvir");
   assert.equal(translate("pt-BR", "Stop listening"), "Parar de ouvir");
   assert.equal(translate("pt-BR", "Creative apps"), "Aplicativos criativos");
-  assert.equal(
-    translate("pt-BR", "League of Legends coach"),
-    "Coach de League of Legends",
-  );
   assert.equal(translate("pt-BR", "Thinking effort"), "Esforço de raciocínio");
+  assert.equal(
+    translate("pt-BR", "Helium · Low is recommended"),
+    "Helium · Baixo é o recomendado",
+  );
   assert.equal(translate("pt-BR", "Adobe Bridge (CEP)"), "Ponte Adobe (CEP)");
   assert.equal(translate("pt-BR", "Dragging…"), "Arrastando…");
   assert.equal(translate("pt-BR", "Undoable (⌘Z)"), "Reversível (⌘Z)");
   assert.equal(
     translate("pt-BR", "Undoable with ⌘Z"),
     "Pode ser desfeito com ⌘Z",
-  );
-  assert.equal(
-    translate(
-      "pt-BR",
-      "League of Legends coach is read-only. Turn it off to control the desktop.",
-    ),
-    "O Coach de League of Legends é somente leitura. Desative-o para controlar o computador.",
   );
   assert.equal(
     translate("pt-BR", "External diagnostic"),

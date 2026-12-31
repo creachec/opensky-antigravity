@@ -134,11 +134,6 @@ const {
 } = require("./providers");
 const { createAdobeStudio } = require("./adobe");
 const { adobeAppFromInfo } = require("./adobe/shortcuts");
-const {
-  createLolCoach,
-  parseLolCommand,
-  formatBuildForPrompt,
-} = require("./lol");
 const { scrollCheck } = require("./controls/outcome");
 const {
   WindowOnly,
@@ -772,178 +767,6 @@ function activeAppInfo() {
     return null;
   }
 }
-const lolCoach = createLolCoach({
-  captureFrame: async () => {
-    if (
-      busy ||
-      voice ||
-      executing !== undefined ||
-      checkingComputer ||
-      reviewing() ||
-      setup?.active ||
-      !bar ||
-      bar.isDestroyed() ||
-      bar.isFocused() ||
-      windowOnly.active
-    )
-      return null;
-    try {
-      return await media("frame");
-    } catch {
-      return null;
-    }
-  },
-  analyzeFrame: async ({ image, prompt, signal }) => {
-    if (
-      busy ||
-      voice ||
-      executing !== undefined ||
-      checkingComputer ||
-      reviewing() ||
-      setup?.active ||
-      bar?.isFocused() ||
-      signal?.aborted ||
-      !configured()
-    )
-      return "";
-    let client = live;
-    if (!client) {
-      try {
-        client = connect();
-      } catch {
-        return "";
-      }
-    }
-    if (typeof client?.coachLook !== "function") return "";
-    return client.coachLook({ prompt, image, signal });
-  },
-  onStateChange: (state) => {
-    ui("lolMode", {
-      active: !!state.active,
-      role: state.role || "",
-      champion: state.champion || "",
-    });
-    if (state.active) {
-      live
-        ?.setRuntimeOverride?.({
-          model: "gemini-helium",
-          effort: "low",
-          readOnly: true,
-        })
-        .catch(() => {});
-    } else {
-      live?.clearRuntimeOverride?.().catch(() => {});
-    }
-    refreshSettings();
-  },
-  onAlert: ({ text, urgent }) => {
-    ui("lolAlert", {
-      alert: text,
-      title: urgent ? "GANK / ALERTA" : "Coach LoL",
-      urgent: !!urgent,
-    });
-  },
-  log: (...args) => console.warn("[lol]", ...args),
-});
-function formatLolSummary(st) {
-  if (st.build) return formatBuildForPrompt(st.build);
-  const parts = [];
-  if (st.champion) parts.push(st.champion);
-  if (st.role && st.role !== "auto") parts.push(st.role.toUpperCase());
-  return parts.length
-    ? "Coach LoL ativo (" + parts.join(" · ") + ")."
-    : "Coach LoL ativo · monitorando mapa, objetivos e matchups (Helium Low).";
-}
-function sanitizeLolOpts(raw) {
-  if (raw == null) return {};
-  if (typeof raw !== "object" || Array.isArray(raw))
-    throw Error("That setting couldn’t be changed.");
-  const out = {};
-  for (const key of ["role", "champion"]) {
-    const value = raw[key];
-    if (value == null) continue;
-    if (typeof value !== "string")
-      throw Error("That setting couldn’t be changed.");
-    const trimmed = value.trim();
-    if (trimmed.length > 40) throw Error("That setting couldn’t be changed.");
-    if (trimmed) out[key] = trimmed;
-  }
-  return out;
-}
-async function setLolCoach(enabled, opts = {}) {
-  const on = Boolean(enabled);
-  if (on) await lolCoach.enable(sanitizeLolOpts(opts));
-  else {
-    await lolCoach.disable();
-    if (!busy && !voice) releaseScreen();
-  }
-  refreshSettings();
-  return settings();
-}
-async function handleLolCommand(cmd) {
-  if (cmd.type === "enable") {
-    const st = await lolCoach.enable(
-      sanitizeLolOpts({
-        role: cmd.role,
-        champion: cmd.champion,
-      }),
-    );
-    const summary = formatLolSummary(st);
-    ui("lolMode", {
-      active: true,
-      role: st.role || "",
-      champion: st.champion || "",
-      title: "Coach LoL",
-      alert: summary,
-    });
-    refreshSettings();
-    return summary;
-  }
-  if (cmd.type === "disable") {
-    await lolCoach.disable();
-    if (!busy && !voice) releaseScreen();
-    refreshSettings();
-    end("note", "Coach LoL desativado.");
-    return "Coach LoL desativado.";
-  }
-  if (cmd.type === "set_context" || cmd.type === "lookup_build") {
-    const st = await lolCoach.setContext({
-      role: cmd.role,
-      champion: cmd.champion,
-      forceLookup: cmd.type === "lookup_build",
-    });
-    const summary = formatLolSummary(st);
-    ui("lolAlert", {
-      alert: summary,
-      title: st.champion ? "Coach LoL · " + st.champion : "Coach LoL",
-      urgent: false,
-    });
-    return summary;
-  }
-  if (cmd.type === "pause_proactive") {
-    lolCoach.pauseProactive();
-    const msg = "Alertas proativos pausados.";
-    ui("lolAlert", {
-      alert: msg,
-      title: "Coach LoL",
-      urgent: false,
-      compact: true,
-    });
-    return msg;
-  }
-  if (cmd.type === "resume_proactive") {
-    lolCoach.resumeProactive();
-    const msg = "Alertas proativos retomados.";
-    ui("lolAlert", {
-      alert: msg,
-      title: "Coach LoL",
-      urgent: false,
-      compact: true,
-    });
-    return msg;
-  }
-  return "";
-}
 const guard = new Guard({
   access: platformAccess(),
   scope: windowOnly,
@@ -1348,11 +1171,6 @@ function change(name, value) {
     refreshSettings();
     return settings();
   }
-  if (name === "lolCoach") {
-    if (typeof value !== "boolean")
-      throw Error("That setting couldn’t be changed.");
-    return setLolCoach(value);
-  }
   const next = setOption(config, name, value);
   if (["autoListen", "wake"].includes(name) && value && config.voice === false)
     throw Error("Turn on Voice first.");
@@ -1450,8 +1268,6 @@ function settings() {
       ? config.antigravityEffort
       : defaultAntigravityEffort,
     adobeScriptsMode: config.adobeScriptsMode || "ask",
-    lolCoach: !!lolCoach.getState().active,
-    lolState: lolCoach.getState(),
   };
 }
 function hearsDirectly() {
@@ -1547,10 +1363,6 @@ handle("addAntigravityAccount", async (rawLabel) => {
 });
 handle("adobeStatus", () => adobeStudio.status());
 handle("installAdobeBridge", () => adobeStudio.installBridge());
-handle("setLolCoach", async (enabled, opts) => {
-  if (typeof enabled !== "boolean") throw Error("Choose on or off.");
-  return setLolCoach(enabled, sanitizeLolOpts(opts));
-});
 handle("checkUpdates", checkForUpdates);
 handle("startAtLogin", (enabled) => {
   if (typeof enabled !== "boolean") throw Error("Choose on or off.");
@@ -2122,6 +1934,7 @@ async function show({ listen = true } = {}) {
   bar.show();
   bar.focus();
   guard.access.warm?.();
+  if (provider() === "antigravity") warmConnection();
   ui("focus");
   if (waylandOnly && previous?.error) problem(previous.error.message);
   tellNews();
@@ -2596,7 +2409,6 @@ function goesOn(message) {
 function stop(message = "", { listen = false } = {}) {
   const again = listen && goesOn(message);
   const blocked = message && guard.blocked && guard.reason;
-  if (lolCoach.getState().active) lolCoach.pauseProactive();
   windowOnly.clear();
   candidate = undefined;
   forgetLesson();
@@ -2704,7 +2516,7 @@ function finish(message, kind = "done") {
     idleTimer = setTimeout(() => {
       live?.close();
       live = null;
-    }, 90000);
+    }, idleCloseMs());
   }
 }
 // Only monitor physical input while a model is deciding what to do.
@@ -3174,10 +2986,6 @@ async function act(steps, localOnly = false, checkCapture) {
 // desktop and the expected pointer for the entire sequence, including waits.
 async function runBatch(steps, localOnly, resolveStep, checkCapture) {
   if (request?.readOnly) throw Error("Look again only checks the result.");
-  if (lolCoach.getState().active && steps.some(mutates))
-    throw Error(
-      "League of Legends coach is read-only. Turn it off to control the desktop.",
-    );
   if (executing === epoch || reviewing())
     throw Error("Paused · Another action is pending.");
   const token = (executing = epoch);
@@ -4138,13 +3946,7 @@ function connect() {
       ? config.antigravityEffort
       : defaultAntigravityEffort,
     maxZooms: 6,
-    contextProvider: () => {
-      if (lolCoach.getState().active) {
-        const lang = languageCode(config.language);
-        return lolCoach.getPromptContext(lang === "auto" ? locale : lang);
-      }
-      return adobeStudio.buildPromptContext(activeAppInfo());
-    },
+    contextProvider: () => adobeStudio.buildPromptContext(activeAppInfo()),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here"
       ? {
@@ -4217,13 +4019,6 @@ function connect() {
       if (browserCommand(text)) {
         request = undefined;
         return tr("Type browser commands in the bar.");
-      }
-      const lolCmd = parseLolCommand(text, {
-        active: lolCoach.getState().active,
-      });
-      if (lolCmd) {
-        request = undefined;
-        return handleLolCommand(lolCmd);
       }
       rememberRequest(text);
       acted = false;
@@ -4405,18 +4200,6 @@ function connect() {
     },
     arm,
   });
-  if (
-    lolCoach.getState().active &&
-    typeof client.setRuntimeOverride === "function"
-  ) {
-    client
-      .setRuntimeOverride({
-        model: "gemini-helium",
-        effort: "low",
-        readOnly: true,
-      })
-      .catch(() => {});
-  }
   return (live = client);
 }
 ipcMain.handle("settings", (event) => {
@@ -4601,12 +4384,23 @@ async function startListening(requested, automatic, again) {
   settle();
   return { capture: !compositor, rate: client.rate || 24000 };
 }
-// Prepare the local CLI during typing. No microphone, frames or prompt are sent.
-ipcMain.on("warm", () => {
+// Keep the local Antigravity daemon warm longer (cold session/new costs ~2.4s);
+// no microphone, frames or prompt are sent while idle.
+function idleCloseMs() {
+  return provider() === "antigravity" ? 300000 : 90000;
+}
+function warmConnection() {
   if (lesson || waylandOnly) return;
   // Stop ended the reader that tells where keys go. Starting it reads nothing.
   guard.access.warm?.();
-  if (!configured() || provider() !== "chatgpt" || live || busy || voice)
+  const mode = provider();
+  if (
+    !configured() ||
+    (mode !== "chatgpt" && mode !== "antigravity") ||
+    live ||
+    busy ||
+    voice
+  )
     return;
   try {
     const candidate = connect();
@@ -4615,11 +4409,13 @@ ipcMain.on("warm", () => {
         candidate.close();
         live = null;
       }
-    }, 90000);
+    }, idleCloseMs());
   } catch {
     // Reported when they send the request.
   }
-});
+}
+// Prepare the local CLI during typing or bar open. No microphone, frames or prompt are sent.
+ipcMain.on("warm", () => warmConnection());
 function runWorkflow(input, voice, failed) {
   shortcuts.reset();
   numbers.clear();
@@ -4940,15 +4736,6 @@ ipcMain.on("command", (event, input, editor) => {
     }
     return runBrowser(command);
   }
-  const lolCmd = parseLolCommand(input, {
-    active: lolCoach.getState().active,
-  });
-  if (lolCmd) {
-    request = undefined;
-    return handleLolCommand(lolCmd).catch((error) =>
-      problem(error?.message || "Coach LoL error."),
-    );
-  }
   rememberRequest(input);
   return run(input, request.number);
 });
@@ -5203,8 +4990,6 @@ function cleanup() {
   closeLabelWorker();
   live?.close();
   live = null;
-  lolCoach.watcher.stop();
-  if (lolCoach.getState().active) lolCoach.disable().catch(() => {});
   adobeStudio.stop().catch(() => {});
   auth?.close();
   auth = null;

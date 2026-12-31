@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="https://github.com/creachec/opensky-antigravity"><img src="docs/social.png" width="600" alt="Opensky — Antigravity Edition. Your computer, by voice. With Google Antigravity, Adobe Premiere &amp; After Effects Co-Editor, PT-BR and League of Legends 2026 Coach."></a>
+  <a href="https://github.com/creachec/opensky-antigravity"><img src="docs/social.png" width="600" alt="Opensky — Antigravity Edition. Your computer, by voice. With Google Antigravity, Adobe Premiere &amp; After Effects Co-Editor, native drag and PT-BR."></a>
 </p>
 
 # Opensky — Antigravity Edition
 
-**Opensky — Antigravity Edition** is an enhanced fork of [saadkamal/opensky](https://github.com/saadkamal/opensky) (`v0.9.21`) — the free, open-source AI desktop agent for Windows, macOS and Linux. Tell it what to do by voice or text: point to buttons, click, drag, scroll, type, edit timelines in Adobe Premiere Pro & After Effects, or get real-time read-only coaching in League of Legends.
+**Opensky — Antigravity Edition** is an enhanced fork of [saadkamal/opensky](https://github.com/saadkamal/opensky) (`v0.9.21`) — the free, open-source AI desktop agent for Windows, macOS and Linux. Tell it what to do by voice or text: point to buttons, click, drag, scroll, type, or co-edit timelines in Adobe Premiere Pro & After Effects.
 
 **[Download (`v0.9.21-antigravity.1`)](#download)** · [What’s new in this fork](#whats-new-in-opensky---antigravity) · [Português (Brasil)](docs/languages/pt-BR.md) · [Quick start](#quick-start) · [Choose a connection](#choose-a-connection) · [Build from source](#build-from-source)
 
@@ -25,13 +25,14 @@
 
 ## What’s new in Opensky - Antigravity
 
-Everything from upstream Opensky `0.9.21`, plus four major additions built with zero extra npm dependencies and verified across **2,243 automated tests**:
+Everything from upstream Opensky `0.9.21`, plus three major additions built with zero extra npm dependencies:
 
-### 1. Google Antigravity Multi-Account & Effort Control (ACP v1)
+### 1. Fast Google Antigravity Integration — Multi-Account & Low-Latency Effort Control (ACP v1)
 
-- **Official `agy acp` integration (`v1.5+`)** with strict four-layer tool isolation: an ephemeral loopback Streamable HTTP MCP server exposes only `opensky_desktop` so Antigravity can never run shell or file tools outside Opensky’s approval guard.
+- **Official `agy acp` integration (`v1.5+`)** with strict four-layer tool isolation: an ephemeral loopback Streamable HTTP MCP server (`keepAlive` + `TCP_NODELAY`) exposes only `opensky_desktop` so Antigravity can never run shell or file tools outside Opensky’s approval guard.
 - **Multi-account switcher:** choose, switch between, or add isolated Antigravity accounts (`agy acp --app-data-dir <id>`) directly in Setup and **Settings → Your AI**, with per-account session recovery.
-- **Effort selector:** pick **Low / Medium / High / Extra** reasoning effort in Setup and Settings — **Gemini Helium · Medium** is recommended by default.
+- **Fast by default — Gemini Helium · Low recommended:** pick **Low / Medium / High / Extra** reasoning effort in Setup and Settings; **Gemini Helium · Low** is recommended by default for fast desktop turns, matching ChatGPT’s low-effort desktop pacing.
+- **Low-latency pipeline:** pre-warms `agy acp` on bar open and typing with a 5-minute idle keep-alive, runs local voice shortcuts without waiting for ACP startup, overlaps screenshot capture with session setup, skips redundant config RPCs, and rotates warm sessions in the background (~85 ms) after multi-turn image buildup so replies stay fast.
 
 ### 2. Co-Editor for Adobe Premiere Pro & After Effects + Native Drag
 
@@ -41,14 +42,7 @@ Everything from upstream Opensky `0.9.21`, plus four major additions built with 
 
 ### 3. 100% Brazilian Portuguese (`pt-BR`) Interface
 
-- Complete UI localization (**867 strings**) across onboarding, floating bar, approval cards, Settings, Creative Apps, and LoL Coach, with automatic `pt*` OS locale detection and local Portuguese voice/text commands.
-
-### 4. League of Legends Real-Time Coach (Season 2026) — Opt-in
-
-- **On-demand activation:** off by default; toggle by voice or text (`"ligar modo lol"`, `"desligar modo lol"`, `"modo lol mid de ahri"`) or under **Settings → More → League of Legends Coach**.
-- **Low-latency mode & crimson gradient bar:** automatically switches to **Gemini Helium · Low** for fast callouts (restoring your previous model and effort on exit) and smoothly transitions the floating bar to a crimson red gradient theme.
-- **Strictly read-only:** never clicks, drags or types into the game across any provider; pressing **Stop** immediately pauses the proactive screen watcher.
-- **Role-adapted 2026 playbooks & live build research:** dedicated guidance for **Top, Jungle, Mid, ADC and Support** covering gank windows, roaming, wave control, recalls, Control Wards/Faelights, 2026 Role Quests (ADC 7th boot slot, Support `V` Control Ward slot, Top level 20 cap & Unleashed TP, Mid Tier-3 boots), Season 2026 timers (`0:30` minions, `0:55` buffs, `2:55` Scuttle, `5:00` Dragon, `8:00` Voidgrubs, `20:00` Baron — no removed mechanics like Atakhan/Feats), and live Riot Data Dragon + meta build/rune lookup with prompt-injection hardening.
+- Complete UI localization (**864 strings**) across onboarding, floating bar, approval cards, Settings, and Creative Apps, with automatic `pt*` OS locale detection and local Portuguese voice/text commands.
 
 ## Download
 
@@ -282,7 +276,7 @@ Choose an AI in setup, or change it later under **Settings → Your AI**. The on
 
 | In setup | How it works | What you need |
 | --- | --- | --- |
-| Use Google Antigravity | Connects via the official `agy acp` (ACP v1) protocol with four-layer tool isolation (only `opensky_desktop` is exposed). Supports multiple isolated accounts and effort levels (**Gemini Helium · Medium** recommended). | Antigravity CLI (`agy` v1.5+) installed and signed in. |
+| Use Google Antigravity | Connects via the official `agy acp` (ACP v1) protocol with four-layer tool isolation (only `opensky_desktop` is exposed). Pre-warms on bar open/typing, supports multiple isolated accounts and effort levels (**Gemini Helium · Low** recommended for fast responses). | Antigravity CLI (`agy` v1.5+) installed and signed in. |
 | Use ChatGPT | Speech becomes text on your computer by default, and exact navigation and screenshot commands stay there. Other requests send the text and a screenshot. If [speech to text is off](#who-hears-my-voice), ChatGPT gets your voice clip instead. | A ChatGPT account. Opensky gets OpenAI’s sign-in program for you if you don’t have Codex or yours is too old. |
 | Keep it on this Mac or this PC | Qwen3-VL 2B and speech recognition both run on your computer. | A 1.9 GB download, once. Mac and Windows. |
 | API key · OpenAI | Sends text and a screenshot on demand, with storage turned off. Starts with `gpt-6.1-terra`. **Live conversation** uses `gpt-realtime-2.1`. | [OpenAI API key](https://platform.openai.com/api-keys). Billed separately from ChatGPT. |
@@ -296,7 +290,7 @@ Choose an AI in setup, or change it later under **Settings → Your AI**. The on
 <details>
 <summary>Signing in, changing models and tuning voice speed</summary>
 
-- **Google Antigravity.** Choose **Use Google Antigravity** in setup or under **Settings → Your AI**. Switch between existing accounts or add isolated profiles (`agy acp --app-data-dir`), and pick your default reasoning effort (**Low / Medium / High / Extra** — **Gemini Helium · Medium** recommended).
+- **Google Antigravity.** Choose **Use Google Antigravity** in setup or under **Settings → Your AI**. Switch between existing accounts or add isolated profiles (`agy acp --app-data-dir`), and pick your default reasoning effort (**Low / Medium / High / Extra** — **Gemini Helium · Low** recommended for fast responses).
 - **ChatGPT.** Press **Use ChatGPT** and sign in. If you already use Codex, Opensky uses that sign-in. On supported models such as [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra), **Settings → Your AI → Speed → Fast** shortens the pause before sending a direct voice clip from 1.2 to 0.9 seconds. It uses more of your plan. A failed request never switches you to API billing.
 - **Another model.** Open **Settings → Your AI**. Opensky suggests a few. Choose **More models** to browse the rest. On a local server, Opensky checks a new model when you select it.
 - **Live conversation.** Turn it on under **Settings → Your AI**. Your voice and screen go to that company until you stop, and it costs more. **Stop** ends both. Replies appear as text in the bar.
@@ -343,7 +337,6 @@ Try `open downloads`, `next tab`, `zoom in`, `double click` and `bold the select
 | `label Look here`                                 | Show a temporary label on the screen.                        |
 | `screenshot`                                      | Copy the screen to the clipboard, replacing its contents.    |
 | `record 3`                                        | Save a silent WebM in Movies or Videos. Choose 1–15 seconds. |
-| `ligar modo lol` · `desligar modo lol`            | Toggle the read-only League of Legends 2026 Coach (crimson gradient bar + Gemini Helium · Low). |
 | `corta aqui` · `toca` · `pré-compor` (in Premiere/AE) | Run instant local Premiere Pro / After Effects editing shortcuts without waiting for a model call. |
 
 I ran `label` 20 times on an Apple Silicon Mac with the bar already open. The median was **7.7 ms** and the 95th percentile was **10.1 ms** from submission to the overlay update, before the screen refreshed. Try `npm run smoke` on your machine.

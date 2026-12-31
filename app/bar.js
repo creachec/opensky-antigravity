@@ -31,11 +31,7 @@ let prefs,
   displayVersion = 0,
   version = 0,
   // Whether a page of Settings is open. It takes the bar's place.
-  paged = false,
-  lolMode = false,
-  lolMeta = null,
-  lolHint = "",
-  lolAlertTimer;
+  paged = false;
 const video = document.createElement("video");
 video.muted = true;
 
@@ -113,8 +109,6 @@ function refresh() {
   panel.classList.toggle("unseen", unseen);
   input.hidden = !idle && !unseen;
   const hasReply = !$("sheet").hidden && $("sheet").dataset.kind === "reply";
-  const hasLolAlert =
-    !$("sheet").hidden && $("sheet").dataset.kind === "lol-alert";
   input.placeholder = lesson
     ? lesson.editor
       ? tr("Edit workflow…")
@@ -122,8 +116,7 @@ function refresh() {
     : hasReply
       ? tr("Ask a follow-up…")
       : hint || (prefs?.oneWindow ? tr("One window only") : tr("Ask Opensky…"));
-  closeReply.hidden =
-    !!lesson || !(hasReply || hasLolAlert) || !idle || running;
+  closeReply.hidden = !!lesson || !hasReply || !idle || running;
   closeReply.title = tr("Close");
   closeReply.setAttribute("aria-label", closeReply.title);
   $("words").hidden = idle || (mode === "listening" && !said);
@@ -190,8 +183,6 @@ function answerUpdate(action = "dismiss") {
   updateRequest = undefined;
 }
 function closeSheet() {
-  clearTimeout(lolAlertTimer);
-  panel.classList.toggle("lol-urgent", false);
   answerUpdate();
   carryOn = undefined;
   buttons = [];
@@ -286,105 +277,6 @@ function showReply(text) {
     current.focus({ preventScroll: true });
   current.scrollTop = top;
   refresh();
-}
-function showLolAlert(
-  text,
-  { title = "", urgent = false, compact = false, alertMs } = {},
-) {
-  const message = typeof text === "string" ? text.trim() : "";
-  if (!message) return;
-  clearTimeout(lolAlertTimer);
-  if (
-    lesson ||
-    !$("settings").hidden ||
-    mode === "waiting" ||
-    mode === "recording" ||
-    busy ||
-    input.value.trim()
-  )
-    return;
-  const sheetKind = $("sheet").dataset.kind;
-  if (
-    !$("sheet").hidden &&
-    (["notice", "update", "offer"].includes(sheetKind) ||
-      (!urgent && sheetKind === "reply"))
-  )
-    return;
-  const duration = Number.isFinite(alertMs)
-    ? Math.max(0, alertMs)
-    : urgent
-      ? 9000
-      : 6500;
-  if (compact && mode === "idle" && $("sheet").hidden) {
-    lolHint = message;
-    hint = message;
-    panel.classList.toggle("lol-urgent", Boolean(urgent));
-    announce(withoutMarks(message));
-    refresh();
-    if (duration > 0)
-      lolAlertTimer = setTimeout(() => {
-        if (hint === message) {
-          lolHint = "";
-          hint = "";
-          panel.classList.toggle("lol-urgent", false);
-          refresh();
-        }
-      }, duration);
-    return;
-  }
-  const body = reply(message);
-  body.classList?.toggle("lol-alert", true);
-  if (urgent) body.classList?.toggle("urgent", true);
-  const label = typeof title === "string" ? title.trim() : "";
-  const heading = label ? h("b.lol-alert-title", { dir: "auto" }, label) : null;
-  openSheet("lol-alert", heading, body);
-  panel.classList.toggle("lol-urgent", Boolean(urgent));
-  announce(withoutMarks((label ? label + ". " : "") + message));
-  if (duration > 0)
-    lolAlertTimer = setTimeout(() => {
-      if ($("sheet").dataset.kind === "lol-alert") {
-        closeSheet();
-        refresh();
-      }
-    }, duration);
-}
-function applyLolMode(data) {
-  const next =
-    typeof data === "boolean"
-      ? { active: data }
-      : data && typeof data === "object"
-        ? data
-        : { active: false };
-  const active = Boolean(next.active);
-  lolMode = active;
-  const role = active && typeof next.role === "string" ? next.role.trim() : "";
-  const champion =
-    active && typeof next.champion === "string" ? next.champion.trim() : "";
-  lolMeta = active ? { role, champion } : null;
-  document.documentElement?.classList?.toggle("lol-mode", active);
-  panel.classList.toggle("lol-mode", active);
-  if (role) panel.dataset.lolRole = role;
-  else delete panel.dataset.lolRole;
-  if (champion) panel.dataset.lolChampion = champion;
-  else delete panel.dataset.lolChampion;
-  if (!active) {
-    clearTimeout(lolAlertTimer);
-    panel.classList.toggle("lol-urgent", false);
-    let changed = false;
-    if (lolHint && hint === lolHint) {
-      lolHint = "";
-      hint = "";
-      changed = true;
-    }
-    if ($("sheet").dataset.kind === "lol-alert") {
-      closeSheet();
-      changed = true;
-    }
-    if (changed) refresh();
-    return;
-  }
-  if (typeof next.alert === "string" && next.alert.trim())
-    showLolAlert(next.alert, next);
 }
 // A problem or a decision. The main process sends the words and names the
 // action behind each button. Nothing here can approve anything.
@@ -776,11 +668,10 @@ $("command").onmousedown = (e) => {
   input.focus();
 };
 closeReply.onclick = () => {
-  const { kind } = $("sheet").dataset;
-  if (closeReply.hidden || !["reply", "lol-alert"].includes(kind)) return;
+  if (closeReply.hidden || $("sheet").dataset.kind !== "reply") return;
   closeSheet();
   refresh();
-  if (kind === "reply") sky.send("hide");
+  sky.send("hide");
 };
 $("stop").onclick = () => sky.send("stop");
 $("carry").onclick = () => sky.send("next", "carry");
@@ -1045,14 +936,6 @@ sky.on("ui", async (name, data) => {
   switch (name) {
     case "prefs":
       applyPrefs(data);
-      break;
-    case "lolMode":
-      applyLolMode(data);
-      break;
-    case "lolAlert":
-      if (typeof data === "string") showLolAlert(data);
-      else if (data && typeof data === "object")
-        showLolAlert(data.alert || data.text, data);
       break;
     case "open":
       openSettings(data);

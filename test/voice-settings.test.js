@@ -416,7 +416,7 @@ test("Antigravity settings show Signed in, Helium first, account, effort, More m
       { id: "antigravity-cli", label: "Antigravity CLI (Default)" },
       { id: "antigravity-acp", label: "Antigravity ACP (OpenBot)" },
     ],
-    antigravityEffort: "medium",
+    antigravityEffort: "low",
     hears: "here",
     credentials: {},
   });
@@ -430,8 +430,8 @@ test("Antigravity settings show Signed in, Helium first, account, effort, More m
   assert.equal(agAccount.title, "Antigravity account");
   assert.equal(agAccount.detail, "Antigravity ACP (OpenBot)");
   const effort = rows.find((r) => r.title === "Thinking effort");
-  assert.equal(effort.detail, "Helium · Medium is recommended");
-  assert.equal(effort.right.current, "medium");
+  assert.equal(effort.detail, "Helium · Low is recommended");
+  assert.equal(effort.right.current, "low");
   assert.deepEqual(
     Array.from(effort.right.options, ([id]) => id),
     ["low", "medium", "high", "xhigh"],
@@ -582,38 +582,26 @@ test("Creative apps subpage displays Adobe status, installs CEP bridge, and togg
       premiere: { connected: false },
     },
   });
-  const { open, all, asked } = settingsPages(
-    { adobeScriptsMode: "ask", lolCoach: false },
-    [],
-    {
-      adobeStatus: status,
-      installAdobeBridge: () => {
-        installed = true;
-        return {
-          ok: true,
-          installedPath: "/cep/com.opensky.adobe.bridge",
-          version: "1.0.0",
-          restartHint: "Restart After Effects or Premiere Pro.",
-        };
-      },
-      setLolCoach: (on) => ({
-        platform: "linux",
-        provider: "chatgpt",
-        languages: [],
-        permissions: {},
-        shortcutKeys: [],
-        lolCoach: on,
-      }),
+  const { open, all, asked } = settingsPages({ adobeScriptsMode: "ask" }, [], {
+    adobeStatus: status,
+    installAdobeBridge: () => {
+      installed = true;
+      return {
+        ok: true,
+        installedPath: "/cep/com.opensky.adobe.bridge",
+        version: "1.0.0",
+        restartHint: "Restart After Effects or Premiere Pro.",
+      };
     },
-  );
+  });
 
   const moreRows = open("more");
   const creativeLink = moreRows.find((r) => r["data-page"] === "creative");
   assert.equal(creativeLink.title, "Creative apps");
-  const lolRow = moreRows.find((r) => r.title === "League of Legends coach");
-  assert.equal(lolRow.on, false);
-  await lolRow.change(true);
-  assert.deepEqual(asked.at(-1), ["setLolCoach", true]);
+  assert.equal(
+    moreRows.some((r) => /League of Legends/i.test(r.title || "")),
+    false,
+  );
 
   const [statusBox, , modeSeg, note] = all("creative");
   await new Promise(setImmediate);

@@ -1199,7 +1199,7 @@ const korean = {
   Default: "기본값",
   "Antigravity account": "Antigravity 계정",
   "Thinking effort": "추론 강도",
-  "Helium · Medium is recommended": "Helium · 보통 권장",
+  "Helium · Low is recommended": "Helium · 낮음 권장",
   Recommended: "추천",
   "Account name (for example, Work)": "계정 이름(예: 업무)",
   "Account name": "계정 이름",
@@ -1210,9 +1210,6 @@ const korean = {
   "Enter a name for the new account.": "새 계정의 이름을 입력하세요.",
   "Creative apps": "크리에이티브 앱",
   "After Effects and Premiere Pro": "After Effects 및 Premiere Pro",
-  "League of Legends coach": "League of Legends 코치",
-  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
-    "실시간 드래프트, 갱킹, 빌드 및 맵 코치(Helium 낮음과 크림슨 테마로 전환). 또는 “ligar modo lol”이라고 말하세요.",
   "Live Bridge Connected": "라이브 브리지 연결됨",
   "CLI Ready": "CLI 준비됨",
   "Not installed": "설치되지 않음",
@@ -1254,8 +1251,6 @@ const korean = {
     "GNOME Wayland에서는 가로 스크롤을 지원하지 않습니다.",
   "Dragging is not supported on GNOME Wayland.":
     "GNOME Wayland에서는 드래그를 지원하지 않습니다.",
-  "League of Legends coach is read-only. Turn it off to control the desktop.":
-    "League of Legends 코치는 읽기 전용입니다. 데스크톱을 제어하려면 코치를 끄세요.",
 };
 
 const simplifiedChinese = {
@@ -2405,7 +2400,7 @@ const simplifiedChinese = {
   Default: "默认",
   "Antigravity account": "Antigravity 账户",
   "Thinking effort": "思考强度",
-  "Helium · Medium is recommended": "Helium · 推荐选择“中”",
+  "Helium · Low is recommended": "Helium · 推荐选择“低”",
   Recommended: "推荐",
   "Account name (for example, Work)": "账户名称（例如：工作）",
   "Account name": "账户名称",
@@ -2415,9 +2410,6 @@ const simplifiedChinese = {
   "Enter a name for the new account.": "请输入新账户的名称。",
   "Creative apps": "创意应用",
   "After Effects and Premiere Pro": "After Effects 和 Premiere Pro",
-  "League of Legends coach": "League of Legends 教练",
-  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
-    "实时选人、Gank、出装与地图教练（切换至 Helium 低强度与绯红主题）。或者说“ligar modo lol”。",
   "Live Bridge Connected": "实时桥接已连接",
   "CLI Ready": "CLI 已就绪",
   "Not installed": "未安装",
@@ -2459,8 +2451,6 @@ const simplifiedChinese = {
     "GNOME Wayland 不支持水平滚动。",
   "Dragging is not supported on GNOME Wayland.":
     "GNOME Wayland 不支持拖动操作。",
-  "League of Legends coach is read-only. Turn it off to control the desktop.":
-    "League of Legends 教练为只读模式。关闭它即可控制桌面。",
 };
 
 const traditionalChinese = {
@@ -3612,7 +3602,7 @@ const traditionalChinese = {
   Default: "預設",
   "Antigravity account": "Antigravity 帳號",
   "Thinking effort": "思考強度",
-  "Helium · Medium is recommended": "Helium · 建議選擇「中」",
+  "Helium · Low is recommended": "Helium · 建議選擇「低」",
   Recommended: "推薦",
   "Account name (for example, Work)": "帳號名稱（例如：工作）",
   "Account name": "帳號名稱",
@@ -3622,9 +3612,6 @@ const traditionalChinese = {
   "Enter a name for the new account.": "請輸入新帳號的名稱。",
   "Creative apps": "創意應用程式",
   "After Effects and Premiere Pro": "After Effects 與 Premiere Pro",
-  "League of Legends coach": "League of Legends 教練",
-  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
-    "即時選角、Gank、出裝與地圖教練（切換至 Helium 低強度與緋紅主題）。或者說「ligar modo lol」。",
   "Live Bridge Connected": "即時橋接已連線",
   "CLI Ready": "CLI 已就緒",
   "Not installed": "未安裝",
@@ -3666,8 +3653,6 @@ const traditionalChinese = {
     "GNOME Wayland 不支援水平捲動。",
   "Dragging is not supported on GNOME Wayland.":
     "GNOME Wayland 不支援拖曳操作。",
-  "League of Legends coach is read-only. Turn it off to control the desktop.":
-    "League of Legends 教練為唯讀模式。關閉它即可控制桌面。",
 };
 
 const portuguese = {
@@ -4876,7 +4861,7 @@ const portuguese = {
   Default: "Padrão",
   "Antigravity account": "Conta do Antigravity",
   "Thinking effort": "Esforço de raciocínio",
-  "Helium · Medium is recommended": "Helium · Médio é o recomendado",
+  "Helium · Low is recommended": "Helium · Baixo é o recomendado",
   Recommended: "Recomendado",
   "Account name (for example, Work)": "Nome da conta (por exemplo, Trabalho)",
   "Account name": "Nome da conta",
@@ -4887,9 +4872,6 @@ const portuguese = {
   "Enter a name for the new account.": "Digite um nome para a nova conta.",
   "Creative apps": "Aplicativos criativos",
   "After Effects and Premiere Pro": "After Effects e Premiere Pro",
-  "League of Legends coach": "Coach de League of Legends",
-  "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.":
-    "Coach em tempo real de draft, gank, build e mapa (muda para Helium Baixo e tema carmesim). Ou diga “ligar modo lol”.",
   "Live Bridge Connected": "Ponte ao vivo conectada",
   "CLI Ready": "CLI pronto",
   "Not installed": "Não instalado",
@@ -4931,8 +4913,6 @@ const portuguese = {
     "Rolagem horizontal não é compatível com o GNOME Wayland.",
   "Dragging is not supported on GNOME Wayland.":
     "Arrastar não é compatível com o GNOME Wayland.",
-  "League of Legends coach is read-only. Turn it off to control the desktop.":
-    "O Coach de League of Legends é somente leitura. Desative-o para controlar o computador.",
 };
 
 const translations = {

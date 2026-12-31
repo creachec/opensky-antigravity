@@ -38,7 +38,6 @@ contextBridge.exposeInMainWorld("sky", {
         "openSetup",
         "adobeStatus",
         "installAdobeBridge",
-        "setLolCoach",
         "antigravityAccount",
         "antigravityAccounts",
         "addAntigravityAccount",

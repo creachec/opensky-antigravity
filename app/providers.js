@@ -174,7 +174,7 @@ function readKey(id, config, storage, env = process.env) {
 }
 
 const antigravityEfforts = ["low", "medium", "high", "xhigh"];
-const defaultAntigravityEffort = "medium";
+const defaultAntigravityEffort = "low";
 const antigravityEffortNames = {
   low: "Low",
   medium: "Medium",

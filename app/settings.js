@@ -329,7 +329,7 @@ const pages = {
       antigravity &&
         row(
           tr("Thinking effort"),
-          tr("Helium · Medium is recommended"),
+          tr("Helium · Low is recommended"),
           segments(
             tr("Thinking effort"),
             antigravityEfforts.map((e) => [e.id, tr(e.name)]),
@@ -781,18 +781,6 @@ const pages = {
         "creative",
         tr("Creative apps"),
         tr("After Effects and Premiere Pro"),
-      ),
-      toggles(
-        tr("League of Legends coach"),
-        tr(
-          "Real-time draft, gank, build & map coach (switches to Helium Low & crimson theme). Or say “ligar modo lol”.",
-        ),
-        Boolean(prefs.lolCoach),
-        attempt((on) =>
-          sky
-            .invoke("setLolCoach", on)
-            .then((saved) => saved && applyPrefs(saved)),
-        ),
       ),
       prefs.screens?.length > 0 &&
         h(".lab", null, tr("Screen to share until you quit")),

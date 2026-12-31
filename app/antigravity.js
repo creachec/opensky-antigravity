@@ -423,6 +423,9 @@ class DesktopMcpServer {
         }
       });
     });
+    server.keepAliveTimeout = 60000;
+    server.headersTimeout = 65000;
+    server.on("connection", (socket) => socket.setNoDelay(true));
     await new Promise((resolve, reject) => {
       server.once("error", reject);
       server.listen(0, "127.0.0.1", () => {
@@ -1039,15 +1042,14 @@ class Antigravity {
       : defaultAntigravityEffort;
     this.account = this.account == null ? "" : this.account;
     this.maxZooms ??= 6;
-    this.runtimeOverride = null;
+    this.maxSessionImages ??= 4;
     this.availableModels = [];
     this.configOptions = [];
     this.configuredModel = null;
     this.activeModel = null;
     this.activeEffort = null;
-    this.pendingConfigSync = false;
-    this.configQueue = Promise.resolve();
-    this.deferredSyncPromise = null;
+    this.sessionImages = 0;
+    this.rotationPromise = null;
     this.generation = 0;
     this.rate = 16000;
     this.closed = false;
@@ -1139,6 +1141,10 @@ class Antigravity {
     if (this.closed || this.server !== server) return;
     if (server.outdated) throw Error(needsNewer);
 
+    await this.openSession(server, mcpConfig, { notifySelected: true });
+  }
+
+  async openSession(server, mcpConfig, { notifySelected = true } = {}) {
     const session = await server.request("session/new", {
       cwd: server.tmpDir || tmpdir(),
       mcpServers: mcpConfig
@@ -1161,8 +1167,10 @@ class Antigravity {
       },
     });
     if (this.closed || this.server !== server) return;
-    this.sessionId = session?.sessionId;
-    if (!this.sessionId) throw Error("Antigravity request failed.");
+    const sessionId = session?.sessionId;
+    if (!sessionId) throw Error("Antigravity request failed.");
+    this.sessionId = sessionId;
+    this.sessionImages = 0;
 
     const models = antigravityModels(session);
     this.availableModels = models;
@@ -1172,24 +1180,21 @@ class Antigravity {
     if (!configured)
       throw Error("Select an available Antigravity model in Settings.");
     this.configuredModel = configured.id;
-    const overrideModel = this.runtimeOverride?.model
-      ? models.find((m) => m.id === this.runtimeOverride.model)
-      : null;
-    const model = overrideModel || configured;
+    const model = configured;
 
     let configOptions = Array.isArray(session.configOptions)
       ? session.configOptions
       : [];
     const modelReply = await server
       .request("session/set_config_option", {
-        sessionId: this.sessionId,
+        sessionId,
         configId: "model",
         value: model.id,
       })
       .catch(() => {
         if (this.closed || this.server !== server) return null;
         return server.request("session/set_model", {
-          sessionId: this.sessionId,
+          sessionId,
           modelId: model.id,
         });
       });
@@ -1213,7 +1218,7 @@ class Antigravity {
       let modeOptionFailed = false;
       try {
         modeReply = await server.request("session/set_config_option", {
-          sessionId: this.sessionId,
+          sessionId,
           configId: "mode",
           value: "default",
         });
@@ -1224,7 +1229,7 @@ class Antigravity {
       if (modeOptionFailed) {
         try {
           modeReply = await server.request("session/set_mode", {
-            sessionId: this.sessionId,
+            sessionId,
             modeId: "default",
           });
         } catch {
@@ -1248,28 +1253,10 @@ class Antigravity {
     }
 
     this.configOptions = configOptions;
-    this.pendingConfigSync = false;
-    this.selected?.(configured.id, models);
-  }
-
-  effectiveModel() {
-    const override = this.runtimeOverride?.model;
-    if (
-      override &&
-      (this.availableModels.length === 0 ||
-        this.availableModels.some((m) => m.id === override))
-    ) {
-      return override;
-    }
-    return (
-      this.configuredModel || this.model || this.availableModels[0]?.id || ""
-    );
+    if (notifySelected) this.selected?.(configured.id, models);
   }
 
   effectiveEffort() {
-    if (validAntigravityEffort(this.runtimeOverride?.effort)) {
-      return this.runtimeOverride.effort;
-    }
     return validAntigravityEffort(this.effort)
       ? this.effort
       : defaultAntigravityEffort;
@@ -1289,6 +1276,10 @@ class Antigravity {
       effortFallbackChains[defaultAntigravityEffort];
     const candidates = chain.filter((level) => offered.includes(level));
     for (const level of candidates) {
+      if (thoughtOption.currentValue === level) {
+        this.activeEffort = level;
+        return configOptions;
+      }
       try {
         const reply = await server.request("session/set_config_option", {
           sessionId: this.sessionId,
@@ -1306,152 +1297,42 @@ class Antigravity {
     return configOptions;
   }
 
-  async syncRuntimeConfig(overrideTarget = null) {
-    const run = async () => {
-      if (
-        this.closed ||
-        !this.server ||
-        this.server.closed ||
-        !this.sessionId
-      ) {
-        return {
-          model: this.activeModel || this.effectiveModel(),
-          effort: this.activeEffort || this.effectiveEffort(),
-          readOnly: Boolean(this.runtimeOverride?.readOnly),
-        };
-      }
-      const server = this.server;
-      const sessionId = this.sessionId;
-      const desiredModel = overrideTarget?.model || this.effectiveModel();
-      const targetModel =
-        desiredModel &&
-        (!this.availableModels.length ||
-          this.availableModels.some((m) => m.id === desiredModel))
-          ? desiredModel
-          : this.activeModel || this.configuredModel;
-      const desiredEffort = validAntigravityEffort(overrideTarget?.effort)
-        ? overrideTarget.effort
-        : this.effectiveEffort();
-
-      let configOptions = Array.isArray(this.configOptions)
-        ? this.configOptions
-        : [];
-      let modelChanged = false;
-      if (targetModel && targetModel !== this.activeModel) {
-        const modelReply = await server
-          .request("session/set_config_option", {
-            sessionId,
-            configId: "model",
-            value: targetModel,
-          })
-          .catch(() => {
-            if (this.closed || this.server !== server) return null;
-            return server.request("session/set_model", {
-              sessionId,
-              modelId: targetModel,
-            });
-          });
-        if (this.closed || this.server !== server) return null;
-        this.activeModel = targetModel;
-        modelChanged = true;
-        if (Array.isArray(modelReply?.configOptions)) {
-          configOptions = modelReply.configOptions;
+  rotateSessionInBackground() {
+    if (
+      this.closed ||
+      this.rotationPromise ||
+      this.current ||
+      this.inflightPrompt ||
+      this.activeAskGen !== null ||
+      !this.server ||
+      this.server.closed ||
+      !this.server.opened ||
+      !this.mcp?.info
+    ) {
+      return null;
+    }
+    const server = this.server;
+    const mcpConfig = this.mcp.info;
+    const oldSessionId = this.sessionId;
+    const work = (async () => {
+      try {
+        if (oldSessionId && !server.closed) {
+          server
+            .request("session/close", { sessionId: oldSessionId }, 500)
+            .catch(() => {});
         }
-      }
-      if (modelChanged || desiredEffort !== this.activeEffort) {
-        configOptions = await this.applyThoughtLevel(
-          server,
-          desiredEffort,
-          configOptions,
-        );
-        if (this.closed || this.server !== server) return null;
-      }
-      this.configOptions = configOptions;
-      if (!overrideTarget) this.pendingConfigSync = false;
-      return {
-        model: this.activeModel,
-        effort: this.activeEffort,
-        readOnly: Boolean(this.runtimeOverride?.readOnly),
-      };
-    };
-    const next = (this.configQueue || Promise.resolve()).then(run, run);
-    this.configQueue = next.catch(() => {});
-    return next;
-  }
-
-  scheduleDeferredConfigSync() {
-    const inflight = this.inflightPrompt;
-    if (!inflight || this.deferredSyncPromise === inflight) return;
-    this.deferredSyncPromise = inflight;
-    inflight.finally(() => {
-      if (this.deferredSyncPromise === inflight)
-        this.deferredSyncPromise = null;
-      queueMicrotask(() => {
-        if (
-          this.pendingConfigSync &&
-          !this.closed &&
-          !this.inflightPrompt &&
-          !this.current &&
-          this.activeAskGen === null
-        ) {
-          this.syncRuntimeConfig().catch(() => {});
+        await this.openSession(server, mcpConfig, { notifySelected: false });
+      } catch {
+        if (this.server === server) {
+          this.sessionId = null;
+          this.sessionImages = 0;
         }
-      });
-    });
-  }
-
-  async setRuntimeOverride({
-    model,
-    effort,
-    extraInstructions,
-    readOnly,
-  } = {}) {
-    if (this.closed) return null;
-    const next = {};
-    if (typeof model === "string" && validModel("antigravity", model)) {
-      next.model = model;
-    }
-    if (validAntigravityEffort(effort)) {
-      next.effort = effort;
-    }
-    if (typeof extraInstructions === "string") {
-      next.extraInstructions = extraInstructions;
-    }
-    if (typeof readOnly === "boolean") {
-      next.readOnly = readOnly;
-    }
-    this.runtimeOverride = next;
-    this.pendingConfigSync = true;
-    await this.ready.catch(() => {});
-    if (this.closed) return null;
-    if (this.inflightPrompt || this.current || this.activeAskGen !== null) {
-      this.scheduleDeferredConfigSync();
-      return {
-        model: this.activeModel || this.effectiveModel(),
-        effort: this.activeEffort || this.effectiveEffort(),
-        readOnly: Boolean(this.runtimeOverride?.readOnly),
-        deferred: true,
-      };
-    }
-    return this.syncRuntimeConfig();
-  }
-
-  async clearRuntimeOverride() {
-    this.runtimeOverride = null;
-    if (this.closed) return null;
-    this.pendingConfigSync = true;
-    await this.ready.catch(() => {});
-    if (this.closed) return null;
-    if (this.inflightPrompt || this.current || this.activeAskGen !== null) {
-      this.scheduleDeferredConfigSync();
-      return {
-        model: this.activeModel || this.effectiveModel(),
-        effort: this.activeEffort || this.effectiveEffort(),
-        readOnly: false,
-        deferred: true,
-      };
-    }
-    return this.syncRuntimeConfig();
+      } finally {
+        if (this.rotationPromise === work) this.rotationPromise = null;
+      }
+    })();
+    this.rotationPromise = work;
+    return work;
   }
 
   handlePermission(msg) {
@@ -1467,8 +1348,6 @@ class Antigravity {
       !!this.current &&
       !this.current.fatal &&
       !this.current.cancelled &&
-      !this.current.readOnly &&
-      !this.runtimeOverride?.readOnly &&
       params.toolCall?.name === "mcp_opensky_desktop_desktop";
     let result;
     if (allowed) {
@@ -1512,12 +1391,6 @@ class Antigravity {
     if (active.fatal) {
       return {
         content: [{ type: "text", text: active.fatal.message }],
-        isError: true,
-      };
-    }
-    if (active.readOnly || this.runtimeOverride?.readOnly) {
-      return {
-        content: [{ type: "text", text: "Read only. No input sent." }],
         isError: true,
       };
     }
@@ -1670,7 +1543,10 @@ class Antigravity {
     ];
     if (!unchanged || repeatForWait) {
       const image = imageBlock(imageUrl);
-      if (image) content.push(image);
+      if (image) {
+        content.push(image);
+        this.sessionImages++;
+      }
     }
     active.pending = false;
     active.frameChanged = Boolean(hash && active.lastFrame && !unchanged);
@@ -1697,7 +1573,7 @@ class Antigravity {
       typeof update.content.text === "string"
     ) {
       active.reply += update.content.text;
-      if (!active.silent) this.status(active.reply);
+      this.status(active.reply);
     }
   }
 
@@ -1744,6 +1620,8 @@ class Antigravity {
     this.mcp = null;
     this.server = null;
     this.sessionId = null;
+    this.sessionImages = 0;
+    this.rotationPromise = null;
     this.inflightPrompt = null;
     oldMcp?.close();
     if (oldServer) {
@@ -1777,16 +1655,17 @@ class Antigravity {
     if (this.current || this.activeAskGen !== null) this.interrupt();
     const g = this.generation;
     this.activeAskGen = g;
+    let shouldRotateAfter = false;
     try {
       const turnController = audio
         ? (pending?.controller ?? new AbortController())
         : null;
       if (turnController) this.voiceTurn = turnController;
-      if (!this.sessionId) this.status("Connecting to Antigravity…");
-      await this.ready;
-      if (this.closed || g !== this.generation) return;
-      this.arm?.();
+      // Local voice transcription and built-in shortcuts never need to block
+      // on Antigravity session startup; while Whisper runs, start() continues
+      // warming up in parallel.
       if (turnController) {
+        this.arm?.();
         this.status("Transcribing locally…");
         text = await this.speech.transcript(
           audio,
@@ -1823,9 +1702,37 @@ class Antigravity {
         if (this.closed || g !== this.generation) return;
         audio = null;
       }
-      this.status("Looking…");
+
       const view = new View(this);
-      const shot = await view.read(() => !this.closed && g === this.generation);
+      let shot;
+      const verifiedServerWarm = Boolean(
+        this.server?.opened && !this.server.outdated && !this.server.closed,
+      );
+      if (!this.sessionId && !this.rotationPromise) {
+        this.status("Connecting to Antigravity…");
+      }
+      if (verifiedServerWarm) {
+        // Server is already initialized and version-checked: overlap screen
+        // capture with session/new or background warm rotation.
+        this.arm?.();
+        if (this.sessionId) this.status("Looking…");
+        const shotPromise = view
+          .read(() => !this.closed && g === this.generation)
+          .catch((error) => ({ __shotError: error }));
+        await this.ready;
+        if (this.rotationPromise) await this.rotationPromise;
+        if (this.closed || g !== this.generation) return;
+        const resolvedShot = await shotPromise;
+        if (resolvedShot?.__shotError) throw resolvedShot.__shotError;
+        shot = resolvedShot;
+      } else {
+        await this.ready;
+        if (this.rotationPromise) await this.rotationPromise;
+        if (this.closed || g !== this.generation) return;
+        this.arm?.();
+        this.status("Looking…");
+        shot = await view.read(() => !this.closed && g === this.generation);
+      }
       if (this.closed || g !== this.generation || !shot) return;
       const { image: url, hint } = shot;
       const image = imageBlock(url);
@@ -1840,14 +1747,8 @@ class Antigravity {
           if (this.closed || g !== this.generation) return;
         }
       }
-      await this.configQueue;
-      if (this.closed || g !== this.generation) return;
-      if (
-        this.pendingConfigSync ||
-        this.activeModel !== this.effectiveModel() ||
-        this.activeEffort !== this.effectiveEffort()
-      ) {
-        await this.syncRuntimeConfig();
+      if (!this.sessionId) {
+        await this.resetSession();
         if (this.closed || g !== this.generation) return;
       }
 
@@ -1878,8 +1779,6 @@ class Antigravity {
         replanned: null,
         fatal: null,
         cancelled: false,
-        readOnly: Boolean(this.runtimeOverride?.readOnly),
-        silent: false,
         failTurn: (error) => {
           active.fatal ??= error;
           settled.resolve({ ok: false, error });
@@ -1890,17 +1789,14 @@ class Antigravity {
         },
       };
       this.current = active;
-      const overrideInstructions =
-        typeof this.runtimeOverride?.extraInstructions === "string"
-          ? this.runtimeOverride.extraInstructions.trim()
-          : "";
-      const promptText = [overrideInstructions, dynamicContext, hint, text]
+      const promptText = [dynamicContext, hint, text]
         .filter(Boolean)
         .join("\n");
       const prompt = [
         image,
         ...(promptText ? [{ type: "text", text: promptText }] : []),
       ];
+      this.sessionImages++;
       const promptWork = this.server.request(
         "session/prompt",
         { sessionId: this.sessionId, prompt },
@@ -1946,176 +1842,13 @@ class Antigravity {
       Server.setSignInLost(this.account, false);
       if (active.replanned?.round === active.rounds && !active.reply.trim())
         throw active.replanned.error;
+      shouldRotateAfter =
+        this.maxSessionImages > 0 &&
+        this.sessionImages >= this.maxSessionImages;
       this.done(active.reply.trim() || "Done");
     } finally {
       if (this.activeAskGen === g) this.activeAskGen = null;
-      if (
-        this.pendingConfigSync &&
-        !this.closed &&
-        !this.inflightPrompt &&
-        !this.current &&
-        this.activeAskGen === null
-      ) {
-        this.syncRuntimeConfig().catch(() => {});
-      }
-    }
-  }
-
-  async coachLook({ prompt, image, signal } = {}) {
-    if (this.closed || signal?.aborted) return "";
-    if (this.current || this.activeAskGen !== null || this.inflightPrompt) {
-      return "";
-    }
-    await this.ready;
-    if (
-      this.closed ||
-      signal?.aborted ||
-      this.current ||
-      this.activeAskGen !== null ||
-      this.inflightPrompt
-    ) {
-      return "";
-    }
-    const imageUrl =
-      typeof image === "string"
-        ? image
-        : typeof this.frame === "function"
-          ? await this.frame()
-          : null;
-    if (this.closed || signal?.aborted) return "";
-    const img = imageBlock(imageUrl);
-    if (!img) throw Error("Missing screen image.");
-    if (this.current || this.activeAskGen !== null || this.inflightPrompt) {
-      return "";
-    }
-
-    const g = this.generation;
-    const settled = Promise.withResolvers();
-    const active = {
-      reply: "",
-      rounds: 0,
-      view: null,
-      lastFrame: null,
-      frameChanged: false,
-      pending: false,
-      replanned: null,
-      fatal: null,
-      cancelled: false,
-      readOnly: true,
-      silent: true,
-      failTurn: (error) => {
-        active.fatal ??= error;
-        settled.resolve({ ok: false, error });
-      },
-      cancelTurn: () => {
-        active.cancelled = true;
-        settled.resolve({ cancelled: true });
-      },
-    };
-    this.current = active;
-    let onAbort;
-    let switchedForCoach = false;
-    try {
-      if (signal) {
-        onAbort = () => {
-          active.cancelTurn();
-          if (this.sessionId && this.server && !this.server.closed) {
-            this.server.notify("session/cancel", { sessionId: this.sessionId });
-          }
-        };
-        if (signal.aborted) {
-          onAbort();
-          return "";
-        }
-        signal.addEventListener("abort", onAbort, { once: true });
-      }
-      const coachModel = this.availableModels.some(
-        (m) => m.id === "gemini-helium",
-      )
-        ? "gemini-helium"
-        : this.activeModel || this.effectiveModel();
-      if (this.activeModel !== coachModel || this.activeEffort !== "low") {
-        switchedForCoach = true;
-        await this.syncRuntimeConfig({ model: coachModel, effort: "low" });
-        if (
-          this.closed ||
-          g !== this.generation ||
-          active.cancelled ||
-          signal?.aborted
-        ) {
-          return "";
-        }
-      }
-
-      const promptText = typeof prompt === "string" ? prompt.trim() : "";
-      const blocks = [
-        img,
-        ...(promptText ? [{ type: "text", text: promptText }] : []),
-      ];
-      const promptWork = this.server.request(
-        "session/prompt",
-        { sessionId: this.sessionId, prompt: blocks },
-        60000,
-      );
-      const inflight = promptWork.then(
-        () => {
-          if (this.inflightPrompt === inflight) this.inflightPrompt = null;
-        },
-        () => {
-          if (this.inflightPrompt === inflight) this.inflightPrompt = null;
-        },
-      );
-      this.inflightPrompt = inflight;
-      const outcome = await Promise.race([
-        promptWork.then(
-          (res) => ({ ok: true, res }),
-          (error) => ({ ok: false, error }),
-        ),
-        settled.promise,
-      ]);
-      promptWork.catch(() => {});
-      if (
-        this.closed ||
-        g !== this.generation ||
-        outcome.cancelled ||
-        active.cancelled ||
-        signal?.aborted
-      ) {
-        return "";
-      }
-      if (active.fatal) throw active.fatal;
-      if (!outcome.ok) throw outcome.error;
-      const stopReason = outcome.res?.stopReason;
-      if (stopReason === "cancelled") return "";
-      if (stopReason === "refusal") {
-        throw Error(
-          "Antigravity refused the request. It may not be available in your location or on your account.",
-        );
-      }
-      if (stopReason !== "end_turn") {
-        throw Error("Antigravity request failed.");
-      }
-      Server.setSignInLost(this.account, false);
-      return active.reply.trim();
-    } finally {
-      if (signal && onAbort) signal.removeEventListener("abort", onAbort);
-      if (this.current === active) this.current = null;
-      const needsRestore =
-        (switchedForCoach || this.pendingConfigSync) &&
-        (this.activeModel !== this.effectiveModel() ||
-          this.activeEffort !== this.effectiveEffort());
-      if (
-        needsRestore &&
-        !this.closed &&
-        !this.inflightPrompt &&
-        !this.current &&
-        this.activeAskGen === null
-      ) {
-        await this.syncRuntimeConfig().catch(() => {});
-      } else if (needsRestore && !this.closed) {
-        this.pendingConfigSync = true;
-        this.scheduleDeferredConfigSync();
-      }
+      if (shouldRotateAfter) this.rotateSessionInBackground();
     }
   }
 
@@ -2151,6 +1884,8 @@ class Antigravity {
     this.cancelPendingPermissions();
     const sessionId = this.sessionId;
     this.sessionId = null;
+    this.sessionImages = 0;
+    this.rotationPromise = null;
     this.inflightPrompt = null;
     if (this.server) {
       this.server.onError = null;

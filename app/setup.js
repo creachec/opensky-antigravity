@@ -580,7 +580,7 @@ const screens = {
       prefs.antigravityEffort ||
       (typeof defaultAntigravityEffort === "string"
         ? defaultAntigravityEffort
-        : "medium");
+        : "low");
     let accounts = Array.isArray(prefs.antigravityAccounts)
       ? prefs.antigravityAccounts.slice()
       : [];
@@ -589,8 +589,8 @@ const screens = {
       Array.isArray(antigravityEfforts)
         ? antigravityEfforts.slice()
         : [
-            { id: "low", name: "Low" },
-            { id: "medium", name: "Medium", recommended: true },
+            { id: "low", name: "Low", recommended: true },
+            { id: "medium", name: "Medium" },
             { id: "high", name: "High" },
             { id: "xhigh", name: "Extra" },
           ];
@@ -676,13 +676,13 @@ const screens = {
         typeof row === "function"
           ? row(
               tr("Default effort"),
-              tr("Helium · Medium is recommended"),
+              tr("Helium · Low is recommended"),
               control,
             )
           : h(
               ".ln",
               null,
-              words(tr("Default effort"), tr("Helium · Medium is recommended")),
+              words(tr("Default effort"), tr("Helium · Low is recommended")),
               h("span.r", null, control),
             );
       effortBox.replaceChildren(effortRow);

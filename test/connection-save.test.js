@@ -998,7 +998,7 @@ test("saveConfig persists antigravityAccount, antigravityEffort, and sanitized a
     decryptString: (data) => data.toString(),
   };
 
-  // Default antigravity save defaults effort to "medium" and account to "".
+  // Default antigravity save defaults effort to "low" and account to "".
   const initial = saveConfig(
     {},
     {
@@ -1009,7 +1009,7 @@ test("saveConfig persists antigravityAccount, antigravityEffort, and sanitized a
     storage,
     {},
   );
-  assert.equal(initial.antigravityEffort, "medium");
+  assert.equal(initial.antigravityEffort, "low");
   assert.equal(initial.antigravityAccount, "");
 
   // Valid effort, account, and sanitized accounts list (deduped, traversal rejected, labels trimmed/capped at 60, list capped at 20).
@@ -1067,7 +1067,7 @@ test("saveConfig persists antigravityAccount, antigravityEffort, and sanitized a
   assert.equal(kept.antigravityAccounts.length, 20);
 });
 
-test("setOption validates antigravityEffort, antigravityAccount, adobeScriptsMode, and lolCoach", () => {
+test("setOption validates antigravityEffort, antigravityAccount, and adobeScriptsMode", () => {
   for (const effort of ["low", "medium", "high", "xhigh"]) {
     assert.equal(
       setOption({}, "antigravityEffort", effort).antigravityEffort,
@@ -1098,9 +1098,5 @@ test("setOption validates antigravityEffort, antigravityAccount, adobeScriptsMod
     assert.throws(() => setOption({}, "adobeScriptsMode", bad));
   }
 
-  assert.equal(setOption({}, "lolCoach", true).lolCoach, true);
-  assert.equal(setOption({}, "lolCoach", false).lolCoach, false);
-  for (const bad of ["true", 1, null, undefined]) {
-    assert.throws(() => setOption({}, "lolCoach", bad));
-  }
+  assert.throws(() => setOption({}, "lolCoach", true));
 });

@@ -691,18 +691,7 @@ test("main.js integrates Adobe Studio, LoL Coach, drag/middle_click/dx scroll, a
       Antigravity: class {
         constructor(_, callbacks) {
           this.callbacks = callbacks;
-          this.overrides = [];
-          this.cleared = 0;
           clients.push(this);
-        }
-        async setRuntimeOverride(opts) {
-          this.overrides.push(opts);
-        }
-        async clearRuntimeOverride() {
-          this.cleared++;
-        }
-        async coachLook({ prompt }) {
-          return "ALERTA: " + prompt.slice(0, 12);
         }
         close() {}
       },
@@ -768,12 +757,12 @@ test("main.js integrates Adobe Studio, LoL Coach, drag/middle_click/dx scroll, a
       return {
         act,
         connect,
+        warmConnection,
+        idleCloseMs,
         settings,
         stop,
         cleanup,
-        lolCoach,
         adobeStudio,
-        handleLolCommand,
         barState,
         setupState,
         setVoice: (v) => { voice = v; },
@@ -804,7 +793,7 @@ test("main.js integrates Adobe Studio, LoL Coach, drag/middle_click/dx scroll, a
   const initialSettings = api.settings();
   assert.equal(initialSettings.antigravityEffort, "high");
   assert.equal(initialSettings.adobeScriptsMode, "undoable");
-  assert.equal(initialSettings.lolCoach, false);
+  assert.equal("lolCoach" in initialSettings, false);
 
   // 2. Antigravity multi-account add & list IPC.
   await assert.rejects(invoke("addAntigravityAccount", "   "), /Enter a name/);
@@ -819,119 +808,18 @@ test("main.js integrates Adobe Studio, LoL Coach, drag/middle_click/dx scroll, a
   assert.equal(listed.active, "opensky-ag-studio-a1b2");
   assert.equal(listed.accounts.length, 1);
 
-  // 3. connect() passes account, effort, maxZooms: 6, and dynamic contextProvider.
+  // 3. warmConnection() pre-warms Antigravity with a 5-minute idle keep-alive.
+  assert.equal(api.idleCloseMs(), 300000);
+  api.warmConnection();
+  assert.equal(clients.length, 1);
   const client = api.connect();
+  assert.equal(client, clients[0]);
   assert.equal(client.callbacks.account, "opensky-ag-studio-a1b2");
   assert.equal(client.callbacks.effort, "high");
   assert.equal(client.callbacks.maxZooms, 6);
   assert.equal(client.callbacks.contextProvider(), "ADOBE_CONTEXT_ACTIVE");
 
-  // 4. LoL Coach toggle switches runtime override to Helium Low readOnly & swaps contextProvider!
-  // L3: rejects invalid opts and never persists lolCoach to preferences.json.
-  await assert.rejects(() => invoke("setLolCoach", "yes"), /Choose on or off/);
-  await assert.rejects(
-    () => invoke("setLolCoach", true, { role: "x".repeat(41) }),
-    /couldn’t be changed/,
-  );
-  await assert.rejects(
-    () => invoke("setLolCoach", true, { champion: 123 }),
-    /couldn’t be changed/,
-  );
-  await assert.rejects(
-    () => invoke("setLolCoach", true, ["mid"]),
-    /couldn’t be changed/,
-  );
-
-  const writesBeforeLol = writes.length;
-  const lolOn = await invoke("setLolCoach", true, {
-    role: "mid",
-    injected: "ignored",
-  });
-  assert.equal(lolOn.lolCoach, true);
-  assert.equal(lolOn.lolState.role, "mid");
-  assert.equal(writes.length, writesBeforeLol);
-  assert.equal(
-    writes.some((w) => Object.hasOwn(w, "lolCoach")),
-    false,
-  );
-  assert.deepEqual(client.overrides.at(-1), {
-    model: "gemini-helium",
-    effort: "low",
-    readOnly: true,
-  });
-  assert.match(client.callbacks.contextProvider(), /LEAGUE OF LEGENDS|MID/i);
-  assert.ok(
-    uiEvents.some((e) => e[0] === "ui" && e[1] === "lolMode" && e[2].active),
-  );
-
-  // H1.1: While LoL Coach is active, runBatch rejects ALL mutating steps regardless of provider!
-  await assert.rejects(
-    api.act([{ action: "click", x: 200, y: 200, effect: "none" }]),
-    /League of Legends coach is read-only/,
-  );
-  await assert.rejects(
-    api.act([
-      {
-        action: "drag",
-        x: 100,
-        y: 100,
-        toX: 300,
-        toY: 100,
-        effect: "none",
-      },
-    ]),
-    /League of Legends coach is read-only/,
-  );
-  await assert.rejects(
-    api.act([
-      {
-        action: "adobe_script",
-        app: "aftereffects",
-        recipe: "ae_easy_ease",
-        effect: "none",
-      },
-    ]),
-    /League of Legends coach is read-only/,
-  );
-
-  // H1.4: captureFrame refuses capture while voice, bar focus, setup, checkingComputer, or executing are active.
-  api.barState.focused = true;
-  assert.equal(await api.lolCoach.watcher.captureFrame(), null);
-  api.barState.focused = false;
-  api.setupState.active = true;
-  assert.equal(await api.lolCoach.watcher.captureFrame(), null);
-  api.setupState.active = false;
-  api.setVoice(true);
-  assert.equal(await api.lolCoach.watcher.captureFrame(), null);
-  api.setVoice(false);
-  api.setCheckingComputer(true);
-  assert.equal(await api.lolCoach.watcher.captureFrame(), null);
-  api.setCheckingComputer(false);
-  api.setExecuting(1);
-  assert.equal(await api.lolCoach.watcher.captureFrame(), null);
-  api.setExecuting(undefined);
-
-  // H1.3: Disabling LoL Coach clears runtime override, releases OS screen capture & never writes lolCoach.
-  const releasesBefore = releaseScreenCalls;
-  const lolOff = await invoke("setLolCoach", false);
-  assert.equal(lolOff.lolCoach, false);
-  assert.equal(releaseScreenCalls, releasesBefore + 1);
-  assert.equal(writes.length, writesBeforeLol);
-  assert.equal(client.cleared, 1);
-  assert.equal(client.callbacks.contextProvider(), "ADOBE_CONTEXT_ACTIVE");
-
-  // H1.2 & handleLolCommand disable: stop() pauses proactive watcher immediately,
-  // and handleLolCommand disable calls releaseScreen() without persisting lolCoach.
-  await api.handleLolCommand({ type: "enable", role: "top" });
-  assert.equal(api.lolCoach.getState().proactive, true);
-  api.stop();
-  assert.equal(api.lolCoach.getState().proactive, false);
-  const releasesBeforeCmd = releaseScreenCalls;
-  await api.handleLolCommand({ type: "disable" });
-  assert.equal(releaseScreenCalls, releasesBeforeCmd + 1);
-  assert.equal(writes.length, writesBeforeLol);
-
-  // 5. execute() runs adobe_inspect, adobe_script, drag, middle_click, and horizontal scroll.
+  // 4. execute() runs adobe_inspect, adobe_script, drag, middle_click, and horizontal scroll.
   const inspectResult = await api.act([
     { action: "adobe_inspect", app: "auto", scope: "timeline", effect: "none" },
   ]);
@@ -1020,31 +908,25 @@ test("main.js integrates Adobe Studio, LoL Coach, drag/middle_click/dx scroll, a
   api.cleanup();
 });
 
-test("app/main.js static wiring and verify-package.js contain all studio, LoL, and packaging contracts", () => {
+test("app/main.js static wiring and verify-package.js contain all studio, Antigravity warm-up, and packaging contracts", () => {
   const source = readFileSync(require.resolve("../app/main.js"), "utf8");
   for (const symbol of [
     "createAdobeStudio",
     "adobeAppFromInfo",
-    "createLolCoach",
-    "parseLolCommand",
     "discoverAccounts",
     "createAccountId",
     "adobeStudio",
-    "lolCoach",
     "borrowDrag",
     '"adobeStatus"',
     '"installAdobeBridge"',
-    '"setLolCoach"',
     '"antigravityAccounts"',
     '"addAntigravityAccount"',
     "contextProvider",
-    "setRuntimeOverride",
-    "clearRuntimeOverride",
+    "warmConnection",
+    "idleCloseMs",
     "adobeAnalyze",
     "adobeScriptsMode",
     "matchLocalShortcut",
-    "League of Legends coach is read-only. Turn it off to control the desktop.",
-    "sanitizeLolOpts",
   ])
     assert.ok(source.includes(symbol), "Missing expected wiring: " + symbol);
 
@@ -1060,13 +942,10 @@ test("app/main.js static wiring and verify-package.js contain all studio, LoL, a
     "/app/adobe/cep/index.html",
     "/app/adobe/cep/CSInterface.js",
     "/app/adobe/cep/styles.css",
-    "/app/lol/watcher.js",
-    "/app/lol/roles.js",
-    "/app/lol/commands.js",
-    "/app/lol/prompts.js",
   ])
     assert.ok(
       pkgVerify.includes(`"${file}"`),
       "Missing packaged asset check: " + file,
     );
+  assert.equal(pkgVerify.includes("/app/lol/"), false);
 });

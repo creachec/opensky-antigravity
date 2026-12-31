@@ -1428,8 +1428,8 @@ test("Antigravity setup defaults to Gemini Helium Medium, supports account switc
   page.emit("go", "antigravity");
   await new Promise(setImmediate);
 
-  // Defaults to Gemini Helium + Medium effort + active discovered account.
-  assert.equal(effortControl.current, "medium");
+  // Defaults to Gemini Helium + Low effort + active discovered account.
+  assert.equal(effortControl.current, "low");
   assert.deepEqual(
     effortControl.options.map(([id]) => id),
     ["low", "medium", "high", "xhigh"],

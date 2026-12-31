@@ -536,8 +536,8 @@ test("Server open(), probe(), authenticate(), failure mapping, and inspect() han
   );
   assert.equal(okRes.models[0].preferred, true);
   assert.deepEqual(okRes.efforts, [
-    { id: "low", name: "Low", recommended: false },
-    { id: "medium", name: "Medium", recommended: true },
+    { id: "low", name: "Low", recommended: true },
+    { id: "medium", name: "Medium", recommended: false },
     { id: "high", name: "High", recommended: false },
   ]);
 
@@ -965,7 +965,7 @@ test("Antigravity runs full ask -> MCP desktop tool -> streaming updates -> done
 
   await bot.ask("Click the red button");
 
-  // Startup configured model (Helium first), thought_level=medium, mode=default, and eagerMcpServers.
+  // Startup configured model (Helium first), thought_level=low, mode=default, and eagerMcpServers.
   assert.equal(selectedInfo.id, "gemini-helium");
   const sessionNew = bot.server.requests.find(
     (r) => r.method === "session/new",
@@ -979,7 +979,7 @@ test("Antigravity runs full ask -> MCP desktop tool -> streaming updates -> done
     .map((r) => [r.params.configId, r.params.value]);
   assert.deepEqual(configCalls, [
     ["model", "gemini-helium"],
-    ["thought_level", "medium"],
+    ["thought_level", "low"],
     ["mode", "default"],
   ]);
 
@@ -2165,20 +2165,20 @@ test("Server.close() deletes opensky.md immediately and retries tmpDir cleanup a
   }
 });
 
-test("antigravityModels() and app/ai.js always recommend Gemini Helium first with Medium default effort", () => {
+test("antigravityModels() and app/ai.js always recommend Gemini Helium first with Low default effort", () => {
   // app/ai.js catalog puts Gemini Helium first with recommended + defaultEffort metadata.
   assert.equal(aiCatalog.antigravityModels[0].id, "gemini-helium");
   assert.equal(aiCatalog.antigravityModels[0].name, "Gemini Helium");
   assert.equal(aiCatalog.antigravityModels[0].recommended, true);
-  assert.equal(aiCatalog.antigravityModels[0].defaultEffort, "medium");
+  assert.equal(aiCatalog.antigravityModels[0].defaultEffort, "low");
   assert.deepEqual(
     aiCatalog.antigravityModels.map((m) => m.id),
     ["gemini-helium", "gemini-4-neon", "gemini-4-carbon"],
   );
-  assert.equal(aiCatalog.defaultAntigravityEffort, "medium");
+  assert.equal(aiCatalog.defaultAntigravityEffort, "low");
   assert.deepEqual(aiCatalog.antigravityEfforts, [
-    { id: "low", name: "Low" },
-    { id: "medium", name: "Medium", recommended: true },
+    { id: "low", name: "Low", recommended: true },
+    { id: "medium", name: "Medium" },
     { id: "high", name: "High" },
     { id: "xhigh", name: "Extra" },
   ]);
@@ -2223,13 +2223,13 @@ test("antigravityModels() and app/ai.js always recommend Gemini Helium first wit
   ]);
 });
 
-test("antigravityThoughtLevels() normalizes session options and falls back to low/medium/high/xhigh with medium recommended", () => {
+test("antigravityThoughtLevels() normalizes session options and falls back to low/medium/high/xhigh with low recommended", () => {
   assert.deepEqual(antigravityEfforts, ["low", "medium", "high", "xhigh"]);
-  assert.equal(defaultAntigravityEffort, "medium");
+  assert.equal(defaultAntigravityEffort, "low");
 
   const fallback = [
-    { id: "low", name: "Low", recommended: false },
-    { id: "medium", name: "Medium", recommended: true },
+    { id: "low", name: "Low", recommended: true },
+    { id: "medium", name: "Medium", recommended: false },
     { id: "high", name: "High", recommended: false },
     { id: "xhigh", name: "Extra", recommended: false },
   ];
@@ -2257,8 +2257,8 @@ test("antigravityThoughtLevels() normalizes session options and falls back to lo
     ],
   });
   assert.deepEqual(normalized, [
-    { id: "low", name: "Low", recommended: false },
-    { id: "medium", name: "Medium", recommended: true },
+    { id: "low", name: "Low", recommended: true },
+    { id: "medium", name: "Medium", recommended: false },
     { id: "high", name: "High", recommended: false },
     { id: "xhigh", name: "Extra High", recommended: false },
   ]);
@@ -2532,8 +2532,10 @@ test("Server passes --app-data-dir, isolates signInLost per account, rejects inv
   assert.equal(Server.signInLost, false);
 });
 
-test("Antigravity applies thought_level with xhigh->high->medium fallback, forwards account, sets maxZooms=6, and switches live via setRuntimeOverride/clearRuntimeOverride", async (t) => {
-  // 1. xhigh falls back gracefully to high -> medium without crashing, and account is forwarded.
+test("Antigravity applies thought_level fallback, skips redundant set_config_option calls, forwards account, sets maxZooms=6, and prepends contextProvider", async (t) => {
+  const blue = screenshot("blue");
+
+  // 1. xhigh falls back gracefully to high -> medium (skipping redundant RPC when already medium) and forwards account.
   {
     const bot = new Antigravity(
       null,
@@ -2546,7 +2548,7 @@ test("Antigravity applies thought_level with xhigh->high->medium fallback, forwa
         status() {},
         done() {},
         error: assert.fail,
-        frame: async () => screenshot("blue"),
+        frame: async () => blue,
         act: async () => {},
       },
       class extends FakeTransport {
@@ -2596,6 +2598,7 @@ test("Antigravity applies thought_level with xhigh->high->medium fallback, forwa
     assert.equal(bot.activeModel, "gemini-4-neon");
     assert.equal(bot.activeEffort, "medium");
 
+    // xhigh wasn't offered -> tried high (rejected) -> fell back to medium which already matched currentValue.
     const thoughtCalls = bot.server.requests
       .filter(
         (r) =>
@@ -2603,313 +2606,29 @@ test("Antigravity applies thought_level with xhigh->high->medium fallback, forwa
           r.params.configId === "thought_level",
       )
       .map((r) => r.params.value);
-    // xhigh wasn't offered -> tried high (rejected) -> fell back cleanly to medium.
-    assert.deepEqual(thoughtCalls, ["high", "medium"]);
+    assert.deepEqual(thoughtCalls, ["high"]);
   }
 
-  // 2. Live setRuntimeOverride() switches to gemini-helium + low, and clearRuntimeOverride() restores gemini-4-neon + high.
+  // 2. Normal ask() prepends dynamic contextProvider output cleanly.
   {
-    const bot = new Antigravity(
-      null,
-      {
-        model: "gemini-4-neon",
-        effort: "high",
-        arm() {},
-        cancel() {},
-        status() {},
-        done() {},
-        error: assert.fail,
-        frame: async () => screenshot("blue"),
-        act: async () => {},
-      },
-      class extends FakeTransport {
-        async request(method, params) {
-          if (method === "session/new") {
-            return {
-              sessionId: "sess-1",
-              configOptions: [
-                {
-                  id: "model",
-                  currentValue: "gemini-4-neon",
-                  options: [
-                    { value: "gemini-helium", name: "Gemini Helium" },
-                    { value: "gemini-4-neon", name: "Gemini 4 Neon" },
-                  ],
-                },
-                {
-                  id: "thought_level",
-                  currentValue: "medium",
-                  options: [
-                    { value: "low", name: "Low" },
-                    { value: "medium", name: "Medium" },
-                    { value: "high", name: "High" },
-                    { value: "xhigh", name: "Extra" },
-                  ],
-                },
-                { id: "mode", currentValue: "default", options: [] },
-              ],
-            };
-          }
-          return super.request(method, params);
-        }
-      },
-    );
-    t.after(() => bot.close());
-    await bot.ready;
-    assert.equal(bot.activeModel, "gemini-4-neon");
-    assert.equal(bot.activeEffort, "high");
-
-    const beforeOverride = bot.server.requests.length;
-    const applied = await bot.setRuntimeOverride({
-      model: "gemini-helium",
-      effort: "low",
-      extraInstructions: "LoL Coach mode active.",
-      readOnly: true,
-    });
-    assert.deepEqual(applied, {
-      model: "gemini-helium",
-      effort: "low",
-      readOnly: true,
-    });
-    const overrideCalls = bot.server.requests
-      .slice(beforeOverride)
-      .filter((r) => r.method === "session/set_config_option")
-      .map((r) => [r.params.configId, r.params.value]);
-    assert.deepEqual(overrideCalls, [
-      ["model", "gemini-helium"],
-      ["thought_level", "low"],
-    ]);
-
-    const beforeClear = bot.server.requests.length;
-    const restored = await bot.clearRuntimeOverride();
-    assert.deepEqual(restored, {
-      model: "gemini-4-neon",
-      effort: "high",
-      readOnly: false,
-    });
-    const restoreCalls = bot.server.requests
-      .slice(beforeClear)
-      .filter((r) => r.method === "session/set_config_option")
-      .map((r) => [r.params.configId, r.params.value]);
-    assert.deepEqual(restoreCalls, [
-      ["model", "gemini-4-neon"],
-      ["thought_level", "high"],
-    ]);
-  }
-});
-
-test("Antigravity prepends dynamic contextProvider, blocks input in readOnly override, and supports read-only coachLook()", async (t) => {
-  const blue = screenshot("blue");
-  const statuses = [];
-  const replies = [];
-  const acts = [];
-  const prompts = [];
-  let inFlightGate = null;
-  let inFlightStarted = null;
-
-  class CoachTransport extends FakeTransport {
-    async request(method, params) {
-      if (method === "session/new") {
-        return {
-          sessionId: "sess-1",
-          configOptions: [
-            {
-              id: "model",
-              currentValue: "gemini-4-neon",
-              options: [
-                { value: "gemini-helium", name: "Gemini Helium" },
-                { value: "gemini-4-neon", name: "Gemini 4 Neon" },
-              ],
-            },
-            {
-              id: "thought_level",
-              currentValue: "medium",
-              options: [
-                { value: "low", name: "Low" },
-                { value: "medium", name: "Medium" },
-                { value: "high", name: "High" },
-              ],
-            },
-            { id: "mode", currentValue: "default", options: [] },
-          ],
-        };
-      }
-      if (method === "session/prompt") {
-        this.requests.push({ method, params });
-        prompts.push(params.prompt);
-        if (inFlightGate) {
-          inFlightStarted.resolve();
-          await inFlightGate.promise;
-        }
-        // Verify permission + MCP desktop tool are both blocked when readOnly is active!
-        if (params.prompt[1]?.text?.includes("TRY_CLICK")) {
-          this.onPermission({
-            id: 901,
-            method: "session/request_permission",
+    const prompts = [];
+    const replies = [];
+    class ContextTransport extends FakeTransport {
+      async request(method, params) {
+        if (method === "session/prompt") {
+          this.requests.push({ method, params });
+          prompts.push(params.prompt);
+          this.onEvent({
+            method: "session/update",
             params: {
-              sessionId: "sess-1",
-              toolCall: { name: "mcp_opensky_desktop_desktop" },
-              options: [
-                { optionId: "allow-once", kind: "allow_once" },
-                { optionId: "reject-once", kind: "reject_once" },
-              ],
+              sessionId: this.sessionId || "sess-1",
+              update: {
+                sessionUpdate: "agent_message_chunk",
+                content: { type: "text", text: "Trimmed the clip." },
+              },
             },
           });
-          const mcpRes = await callMcpDesktop(this.options.mcpConfig, 501, [
-            { action: "click", x: 100, y: 100, effect: "none" },
-          ]);
-          assert.equal(mcpRes.result.isError, true);
-          assert.match(mcpRes.result.content[0].text, /Read only/i);
-        }
-        this.onEvent({
-          method: "session/update",
-          params: {
-            sessionId: "sess-1",
-            update: {
-              sessionUpdate: "agent_message_chunk",
-              content: { type: "text", text: "Ward river bush now." },
-            },
-          },
-        });
-        await tick();
-        return { stopReason: "end_turn" };
-      }
-      return super.request(method, params);
-    }
-  }
-
-  const bot = new Antigravity(
-    null,
-    {
-      model: "gemini-4-neon",
-      effort: "high",
-      contextProvider: async () => "Active app: Adobe Premiere Pro",
-      arm() {},
-      cancel() {},
-      status: (s) => statuses.push(s),
-      done: (r) => replies.push(r),
-      error: assert.fail,
-      observe: async () => "Timeline visible",
-      frame: async () => blue,
-      act: async (steps) => {
-        acts.push(steps);
-        return "Acted";
-      },
-    },
-    CoachTransport,
-  );
-  t.after(() => bot.close());
-  await bot.ready;
-
-  // 1. Normal ask() prepends contextProvider output cleanly.
-  await bot.ask("Trim the clip");
-  assert.equal(
-    prompts[0][1].text,
-    "Active app: Adobe Premiere Pro\nTimeline visible\nTrim the clip",
-  );
-  assert.deepEqual(replies, ["Ward river bush now."]);
-
-  // 2. coachLook() switches to gemini-helium + low, blocks all clicks, does not pollute status/done, and restores gemini-4-neon + high.
-  statuses.length = 0;
-  replies.length = 0;
-  const beforeCoach = bot.server.requests.length;
-  const callout = await bot.coachLook({
-    prompt: "TRY_CLICK Check minimap",
-    image: blue,
-  });
-  assert.equal(callout, "Ward river bush now.");
-  assert.deepEqual(acts, []);
-  assert.deepEqual(statuses, []);
-  assert.deepEqual(replies, []);
-  assert.deepEqual(bot.server.replies.at(-1), {
-    id: 901,
-    result: { outcome: { outcome: "selected", optionId: "reject-once" } },
-  });
-  // Verify model/effort switched to helium+low and restored to neon+high afterwards.
-  const coachConfigCalls = bot.server.requests
-    .slice(beforeCoach)
-    .filter((r) => r.method === "session/set_config_option")
-    .map((r) => [r.params.configId, r.params.value]);
-  assert.deepEqual(coachConfigCalls, [
-    ["model", "gemini-helium"],
-    ["thought_level", "low"],
-    ["model", "gemini-4-neon"],
-    ["thought_level", "high"],
-  ]);
-  assert.equal(bot.activeModel, "gemini-4-neon");
-  assert.equal(bot.activeEffort, "high");
-
-  // 3. coachLook() skips cleanly when a normal ask() is already in flight, and deferred setRuntimeOverride applies after prompt settles.
-  inFlightGate = Promise.withResolvers();
-  inFlightStarted = Promise.withResolvers();
-  const asking = bot.ask("Long turn");
-  await inFlightStarted.promise;
-  assert.equal(await bot.coachLook({ prompt: "Should skip", image: blue }), "");
-  const deferred = await bot.setRuntimeOverride({
-    model: "gemini-helium",
-    effort: "low",
-    readOnly: true,
-  });
-  assert.equal(deferred.deferred, true);
-  inFlightGate.resolve();
-  inFlightGate = null;
-  await asking;
-  await tick();
-  await bot.configQueue;
-  assert.equal(bot.activeModel, "gemini-helium");
-  assert.equal(bot.activeEffort, "low");
-});
-
-test("M5 hardening: coachLook() finally defers restore while ask() is in frame(), effectiveModel() ignores unavailable override, and ask() reconciles interrupted coachLook() config mutation", async (t) => {
-  const blue = screenshot("blue");
-
-  // 1. coachLook() finally checks activeAskGen === null so it never races ask() during await frame().
-  {
-    const coachPromptStarted = Promise.withResolvers();
-    const coachPromptGate = Promise.withResolvers();
-    const askFrameStarted = Promise.withResolvers();
-    const askFrameGate = Promise.withResolvers();
-    let promptSeenConfig = null;
-    let promptCount = 0;
-
-    class RaceTransport extends FakeTransport {
-      async request(method, params) {
-        if (method === "session/new") {
-          return {
-            sessionId: "sess-1",
-            configOptions: [
-              {
-                id: "model",
-                currentValue: "gemini-4-neon",
-                options: [
-                  { value: "gemini-helium", name: "Gemini Helium" },
-                  { value: "gemini-4-neon", name: "Gemini 4 Neon" },
-                ],
-              },
-              {
-                id: "thought_level",
-                currentValue: "high",
-                options: [
-                  { value: "low", name: "Low" },
-                  { value: "medium", name: "Medium" },
-                  { value: "high", name: "High" },
-                ],
-              },
-              { id: "mode", currentValue: "default", options: [] },
-            ],
-          };
-        }
-        if (method === "session/prompt") {
-          this.requests.push({ method, params });
-          promptCount++;
-          if (promptCount === 1) {
-            coachPromptStarted.resolve();
-            return coachPromptGate.promise;
-          }
-          promptSeenConfig = {
-            model: bot.activeModel,
-            effort: bot.activeEffort,
-          };
+          await tick();
           return { stopReason: "end_turn" };
         }
         return super.request(method, params);
@@ -2919,201 +2638,161 @@ test("M5 hardening: coachLook() finally defers restore while ask() is in frame()
     const bot = new Antigravity(
       null,
       {
-        model: "gemini-4-neon",
-        effort: "high",
+        model: "gemini-helium",
+        contextProvider: async () => "Active app: Adobe Premiere Pro",
         arm() {},
         cancel() {},
         status() {},
-        done() {},
+        done: (r) => replies.push(r),
         error: assert.fail,
-        frame: async () => {
-          askFrameStarted.resolve();
-          await askFrameGate.promise;
-          return blue;
-        },
-        act: async () => {},
-      },
-      RaceTransport,
-    );
-    t.after(() => {
-      coachPromptGate.resolve({ stopReason: "cancelled" });
-      askFrameGate.resolve();
-      bot.close();
-    });
-    await bot.ready;
-
-    const coachRun = bot.coachLook({ prompt: "Check dragon", image: blue });
-    await coachPromptStarted.promise;
-    assert.equal(bot.activeModel, "gemini-helium");
-    assert.equal(bot.activeEffort, "low");
-
-    const beforeAsk = bot.server.requests.length;
-    const askRun = bot.ask("Click settings");
-    await askFrameStarted.promise;
-
-    // Resolve the cancelled coach prompt while ask() is STILL inside await frame():
-    // bot.current === null, bot.inflightPrompt === null, bot.activeAskGen !== null.
-    coachPromptGate.resolve({ stopReason: "cancelled" });
-    assert.equal(await coachRun, "");
-    await tick();
-    assert.equal(bot.current, null);
-    assert.equal(bot.inflightPrompt, null);
-    assert.notEqual(bot.activeAskGen, null);
-    assert.equal(bot.pendingConfigSync, true);
-
-    // coachLook() finally MUST NOT have fired session/set_config_option during ask()'s frame().
-    const duringFrame = bot.server.requests
-      .slice(beforeAsk)
-      .filter((r) => r.method === "session/set_config_option");
-    assert.deepEqual(duringFrame, []);
-
-    // Release frame(): ask() reconciles back to gemini-4-neon + high BEFORE session/prompt.
-    askFrameGate.resolve();
-    await askRun;
-    assert.deepEqual(promptSeenConfig, {
-      model: "gemini-4-neon",
-      effort: "high",
-    });
-    assert.equal(bot.activeModel, "gemini-4-neon");
-    assert.equal(bot.activeEffort, "high");
-  }
-
-  // 2. effectiveModel() ignores unavailable runtimeOverride.model so syncRuntimeConfig() is not called redundantly.
-  {
-    class NoHeliumTransport extends FakeTransport {
-      async request(method, params) {
-        if (method === "session/new") {
-          return {
-            sessionId: "sess-1",
-            configOptions: [
-              {
-                id: "model",
-                currentValue: "gemini-4-neon",
-                options: [{ value: "gemini-4-neon", name: "Gemini 4 Neon" }],
-              },
-              {
-                id: "thought_level",
-                currentValue: "high",
-                options: [
-                  { value: "low", name: "Low" },
-                  { value: "medium", name: "Medium" },
-                  { value: "high", name: "High" },
-                ],
-              },
-              { id: "mode", currentValue: "default", options: [] },
-            ],
-          };
-        }
-        if (method === "session/prompt") {
-          this.requests.push({ method, params });
-          return { stopReason: "end_turn" };
-        }
-        return super.request(method, params);
-      }
-    }
-
-    const bot = new Antigravity(
-      null,
-      {
-        model: "gemini-4-neon",
-        effort: "high",
-        arm() {},
-        cancel() {},
-        status() {},
-        done() {},
-        error: assert.fail,
+        observe: async () => "Timeline visible",
         frame: async () => blue,
-        act: async () => {},
+        act: async () => "Acted",
       },
-      NoHeliumTransport,
+      ContextTransport,
     );
     t.after(() => bot.close());
     await bot.ready;
-
-    await bot.setRuntimeOverride({
-      model: "gemini-helium",
-      effort: "low",
-      readOnly: true,
-    });
-    assert.equal(bot.activeModel, "gemini-4-neon");
-    assert.equal(bot.effectiveModel(), "gemini-4-neon");
     assert.equal(bot.activeEffort, "low");
 
-    let syncCalls = 0;
-    const origSync = bot.syncRuntimeConfig.bind(bot);
-    bot.syncRuntimeConfig = (...args) => {
-      syncCalls++;
-      return origSync(...args);
-    };
-    const beforeTurns = bot.server.requests.length;
-
-    await bot.ask("Build advice");
-    await bot.coachLook({ prompt: "Minimap check", image: blue });
-
-    assert.equal(syncCalls, 0);
-    const extraConfigCalls = bot.server.requests
-      .slice(beforeTurns)
-      .filter((r) => r.method === "session/set_config_option");
-    assert.deepEqual(extraConfigCalls, []);
-
-    // Before availableModels is populated, effectiveModel() still returns runtimeOverride.model.
-    bot.availableModels = [];
-    assert.equal(bot.effectiveModel(), "gemini-helium");
+    await bot.ask("Trim the clip");
+    assert.equal(
+      prompts[0][1].text,
+      "Active app: Adobe Premiere Pro\nTimeline visible\nTrim the clip",
+    );
+    assert.deepEqual(replies, ["Trimmed the clip."]);
   }
+});
 
-  // 3. ask() waits for and reconciles a queued config mutation from a coachLook() interrupted mid-syncRuntimeConfig.
+test("Antigravity latency optimizations: background warm session rotation, parallel capture/ready, local voice bypass, and MCP keep-alive", async (t) => {
+  const blue = screenshot("blue");
+
+  // 1. Background warm session rotation triggers after maxSessionImages without blocking done()
+  //    and reuses the same warm Server (no respawn), serializing a concurrent ask() cleanly.
   {
-    const switchStarted = Promise.withResolvers();
-    const switchGate = Promise.withResolvers();
-    let promptSeenConfig = null;
-    let promptSentBeforeSwitchReleased = false;
-    let switchReleased = false;
+    let sessionSeq = 0;
+    let serverCount = 0;
+    const closedSessions = [];
+    const promptSessions = [];
+    const rotateGate = Promise.withResolvers();
+    const rotateStarted = Promise.withResolvers();
 
-    class MidSwitchTransport extends FakeTransport {
+    class WarmRotateTransport extends FakeTransport {
+      constructor(opts) {
+        super(opts);
+        serverCount++;
+      }
       async request(method, params) {
         if (method === "session/new") {
+          this.requests.push({ method, params });
+          sessionSeq++;
+          if (sessionSeq === 2) {
+            rotateStarted.resolve();
+            await rotateGate.promise;
+          }
           return {
-            sessionId: "sess-1",
+            sessionId: "sess-" + sessionSeq,
             configOptions: [
               {
                 id: "model",
-                currentValue: "gemini-4-neon",
-                options: [
-                  { value: "gemini-helium", name: "Gemini Helium" },
-                  { value: "gemini-4-neon", name: "Gemini 4 Neon" },
-                ],
+                currentValue: "gemini-helium",
+                options: [{ value: "gemini-helium", name: "Gemini Helium" }],
               },
               {
                 id: "thought_level",
-                currentValue: "high",
+                currentValue: "low",
                 options: [
                   { value: "low", name: "Low" },
                   { value: "medium", name: "Medium" },
-                  { value: "high", name: "High" },
                 ],
               },
               { id: "mode", currentValue: "default", options: [] },
             ],
           };
         }
-        if (
-          method === "session/set_config_option" &&
-          params.configId === "model" &&
-          params.value === "gemini-helium"
-        ) {
+        if (method === "session/close") {
           this.requests.push({ method, params });
-          switchStarted.resolve();
-          await switchGate.promise;
+          closedSessions.push(params.sessionId);
           return {};
         }
         if (method === "session/prompt") {
-          if (!switchReleased) promptSentBeforeSwitchReleased = true;
           this.requests.push({ method, params });
-          promptSeenConfig = {
-            model: bot.activeModel,
-            effort: bot.activeEffort,
-          };
+          promptSessions.push(params.sessionId);
+          this.onEvent({
+            method: "session/update",
+            params: {
+              sessionId: params.sessionId,
+              update: {
+                sessionUpdate: "agent_message_chunk",
+                content: { type: "text", text: "OK" },
+              },
+            },
+          });
+          await tick();
           return { stopReason: "end_turn" };
+        }
+        return super.request(method, params);
+      }
+    }
+
+    const doneReplies = [];
+    const bot = new Antigravity(
+      null,
+      {
+        maxSessionImages: 2,
+        arm() {},
+        cancel() {},
+        status() {},
+        done: (r) => doneReplies.push(r),
+        error: assert.fail,
+        frame: async () => blue,
+        act: async () => "Acted",
+      },
+      WarmRotateTransport,
+    );
+    t.after(() => {
+      rotateGate.resolve();
+      bot.close();
+    });
+    await bot.ready;
+    // DesktopMcpServer configures keepAliveTimeout for fast loopback reuse.
+    assert.equal(bot.mcp.server.keepAliveTimeout, 60000);
+
+    // Turn 1: stays on sess-1, no rotation yet.
+    await bot.ask("First");
+    assert.equal(bot.sessionId, "sess-1");
+    assert.equal(bot.sessionImages, 1);
+    assert.equal(bot.rotationPromise, null);
+
+    // Turn 2: reaches maxSessionImages=2 -> done() finishes immediately while sess-2 rotates in background.
+    await bot.ask("Second");
+    assert.deepEqual(doneReplies, ["OK", "OK"]);
+    await rotateStarted.promise;
+    assert.ok(bot.rotationPromise);
+    assert.deepEqual(closedSessions, ["sess-1"]);
+
+    // Turn 3 fired while rotation is in flight waits for sess-2 and uses it on the SAME server.
+    const turn3 = bot.ask("Third");
+    await tick();
+    assert.equal(promptSessions.length, 2);
+    rotateGate.resolve();
+    await turn3;
+
+    assert.equal(serverCount, 1);
+    assert.deepEqual(promptSessions, ["sess-1", "sess-1", "sess-2"]);
+    assert.equal(bot.sessionImages, 1);
+  }
+
+  // 2. Local voice shortcuts run immediately without waiting for cold session/new to finish!
+  {
+    const sessionGate = Promise.withResolvers();
+    const acted = [];
+    const doneReplies = [];
+
+    class SlowSessionTransport extends FakeTransport {
+      async request(method, params) {
+        if (method === "session/new") {
+          await sessionGate.promise;
         }
         return super.request(method, params);
       }
@@ -3122,45 +2801,99 @@ test("M5 hardening: coachLook() finally defers restore while ask() is in frame()
     const bot = new Antigravity(
       null,
       {
-        model: "gemini-4-neon",
-        effort: "high",
         arm() {},
         cancel() {},
         status() {},
-        done() {},
+        done: (r) => doneReplies.push(r),
         error: assert.fail,
         frame: async () => blue,
-        act: async () => {},
+        act: async (steps) => {
+          acted.push(steps);
+          return "Scrolled";
+        },
+        request: async () => ({
+          ok: true,
+          json: async () => ({ text: "scroll down" }),
+        }),
       },
-      MidSwitchTransport,
+      SlowSessionTransport,
     );
     t.after(() => {
-      switchGate.resolve();
+      sessionGate.resolve();
       bot.close();
     });
+
+    // Speak "scroll down" while session/new is still blocked: local shortcut completes without waiting!
+    await bot.ask(null, "data:audio/wav;base64,UklGRg==", null);
+    assert.equal(acted.length, 1);
+    assert.equal(acted[0][0].action, "scroll");
+    assert.deepEqual(doneReplies, ["Scrolled"]);
+    assert.equal(bot.sessionId, null);
+    sessionGate.resolve();
     await bot.ready;
+  }
 
-    // Start coachLook() and pause right inside its model=gemini-helium switch.
-    const coachRun = bot.coachLook({ prompt: "Check wave", image: blue });
-    await switchStarted.promise;
+  // 3. Once server.opened is true, view.read() starts in parallel with session/new.
+  {
+    const sessionGate = Promise.withResolvers();
+    const sessionStarted = Promise.withResolvers();
+    let frameCalledWhileSessionPending = false;
+    let sessionResolved = false;
 
-    // User triggers ask() while coachLook()'s config switch is still in flight on configQueue.
-    const askRun = bot.ask("Edit timeline");
-    await tick();
-    assert.equal(promptSentBeforeSwitchReleased, false);
+    class ParallelCaptureTransport extends FakeTransport {
+      async request(method, params) {
+        if (method === "session/new") {
+          sessionStarted.resolve();
+          await sessionGate.promise;
+          sessionResolved = true;
+        }
+        if (method === "session/prompt") {
+          this.onEvent({
+            method: "session/update",
+            params: {
+              sessionId: params.sessionId,
+              update: {
+                sessionUpdate: "agent_message_chunk",
+                content: { type: "text", text: "Fast!" },
+              },
+            },
+          });
+          await tick();
+          return { stopReason: "end_turn" };
+        }
+        return super.request(method, params);
+      }
+    }
 
-    // Release coachLook()'s switch; ask() must wait for it, reconcile back to neon+high, then run prompt.
-    switchReleased = true;
-    switchGate.resolve();
-    assert.equal(await coachRun, "");
-    await askRun;
-
-    assert.equal(promptSentBeforeSwitchReleased, false);
-    assert.deepEqual(promptSeenConfig, {
-      model: "gemini-4-neon",
-      effort: "high",
+    const replies = [];
+    const bot = new Antigravity(
+      null,
+      {
+        arm() {},
+        cancel() {},
+        status() {},
+        done: (r) => replies.push(r),
+        error: assert.fail,
+        frame: async () => {
+          if (!sessionResolved) frameCalledWhileSessionPending = true;
+          return blue;
+        },
+        act: async () => "Acted",
+      },
+      ParallelCaptureTransport,
+    );
+    t.after(() => {
+      sessionGate.resolve();
+      bot.close();
     });
-    assert.equal(bot.activeModel, "gemini-4-neon");
-    assert.equal(bot.activeEffort, "high");
+
+    await sessionStarted.promise;
+    assert.equal(bot.server.opened, true);
+    const asking = bot.ask("Look quickly");
+    await tick();
+    assert.equal(frameCalledWhileSessionPending, true);
+    sessionGate.resolve();
+    await asking;
+    assert.deepEqual(replies, ["Fast!"]);
   }
 });

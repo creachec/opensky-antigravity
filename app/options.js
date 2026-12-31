@@ -29,7 +29,6 @@ const options = {
   antigravityEffort: (value) => validAntigravityEffort(value),
   antigravityAccount: (value) => validAntigravityAccount(value),
   adobeScriptsMode: (value) => ["ask", "undoable"].includes(value),
-  lolCoach: flag,
 };
 function setOption(config, name, value) {
   if (!Object.hasOwn(options, name) || !options[name](value))

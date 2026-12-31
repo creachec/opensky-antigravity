@@ -6,7 +6,7 @@
 
 # Opensky — Antigravity Edition
 
-**Fork aprimorado do [saadkamal/opensky](https://github.com/saadkamal/opensky) (`v0.9.21`)** — o agente de IA gratuito e código aberto para Windows, macOS e Linux. Peça por voz ou texto para abrir aplicativos, clicar, arrastar, rolar e digitar em janelas diferentes, editar no **Adobe Premiere Pro & After Effects** ou ativar o **Coach em tempo real de League of Legends (Season 2026)**.
+**Fork aprimorado do [saadkamal/opensky](https://github.com/saadkamal/opensky) (`v0.9.21`)** — o agente de IA gratuito e código aberto para Windows, macOS e Linux. Peça por voz ou texto para abrir aplicativos, clicar, arrastar, rolar e digitar em janelas diferentes ou editar no **Adobe Premiere Pro & After Effects**.
 
 **[Download (`v0.9.21-antigravity.1`)](#download)** · [Novidades do fork](#antigravity) · [Demonstração · 33 s](https://saadkamal.github.io/opensky/#demo) · [Primeira execução](#quick-start) · [Opensky e OpenAI Skydive](#compare)
 
@@ -22,10 +22,9 @@
 
 ## Novidades no Opensky - Antigravity
 
-- **Google Antigravity multi-conta + seletor de esforço (ACP v1):** integração oficial com `agy acp` (`v1.5+`) com isolamento de ferramentas em 4 camadas (apenas `opensky_desktop`), alternância/adição de contas isoladas e escolha de esforço padrão (**Gemini Helium · Médio** recomendado).
+- **Google Antigravity rápido, multi-conta e seletor de esforço (ACP v1):** integração oficial com `agy acp` (`v1.5+`) com isolamento de ferramentas em 4 camadas (apenas `opensky_desktop`), pré-aquecimento ao abrir a barra/digitar, keep-alive de 5 min, rotação automática de sessão aquecida (~85 ms), alternância/adição de contas isoladas e **Gemini Helium · Baixo** recomendado por padrão para respostas mais rápidas.
 - **Co-Editor Adobe Premiere Pro & After Effects + Drag nativo:** ação `drag` suavizada com botões esquerdo/direito/meio e modificadores, scroll horizontal e `Alt+Scroll`, teclas pro (`F1`–`F12`, numpad), ponte HTTP loopback segura + extensão CEP unificada (**Janela → Extensões → Opensky Studio Bridge**), fallback CLI `AfterFX.exe -r`, inspeção `adobe_inspect`, scripts ES3 seguros com `UndoGroup` (`adobe_script`), **30 receitas prontas** (18 AE + 12 Premiere), comandos de voz locais em PT-BR/EN e painel **Aplicativos criativos** nas Configurações.
-- **Interface 100% em Português Brasileiro (`pt-BR`):** todas as **867 strings** traduzidas com detecção automática do idioma do sistema e comandos locais em português.
-- **Modo Coach de League of Legends (Season 2026) — opt-in:** desligado por padrão; ligue sob demanda com `"ligar modo lol"` ou `"modo lol mid de ahri"`. Alterna automaticamente para **Gemini Helium · Baixo**, aplica transição em **degradê vermelho carmesim** na barra, opera estritamente em **somente leitura** (nunca clica nem digita no jogo), adapta o coaching por rota (**Top, Jungle, Mid, ADC, Support**) com timers/Role Quests de 2026 e pesquisa build/runas via Data Dragon + meta.
+- **Interface 100% em Português Brasileiro (`pt-BR`):** todas as **864 strings** traduzidas com detecção automática do idioma do sistema e comandos locais em português.
 
 <a id="download"></a>
 
@@ -138,7 +137,7 @@ Os pedidos mais longos dependem do modelo. Para a fala offline use Whisper multi
 
 | **Settings → Your AI** | Escolha da conexão |
 | --- | --- |
-| **Usar Google Antigravity** | Conta Google Antigravity via `agy acp` (multi-conta, esforço configurável, **Gemini Helium · Médio** recomendado). |
+| **Usar Google Antigravity** | Conta Google Antigravity via `agy acp` (multi-conta, pré-aquecimento, esforço configurável, **Gemini Helium · Baixo** recomendado). |
 | **Use ChatGPT** | Usa o seu plano do ChatGPT. |
 | **Keep it on this Mac** / **this PC** | Privado e grátis depois de um único download de 1.9 GB. |
 | **Use an API key** | OpenAI · Google · OpenRouter · Vercel · DeepSeek · TrustedRouter |

@@ -164,7 +164,7 @@ const antigravityModels = [
     name: "Gemini Helium",
     detail: "Fast and available on every Antigravity plan.",
     recommended: true,
-    defaultEffort: "medium",
+    defaultEffort: "low",
   },
   {
     id: "gemini-4-neon",
@@ -178,12 +178,12 @@ const antigravityModels = [
   },
 ];
 const antigravityEfforts = [
-  { id: "low", name: "Low" },
-  { id: "medium", name: "Medium", recommended: true },
+  { id: "low", name: "Low", recommended: true },
+  { id: "medium", name: "Medium" },
   { id: "high", name: "High" },
   { id: "xhigh", name: "Extra" },
 ];
-const defaultAntigravityEffort = "medium";
+const defaultAntigravityEffort = "low";
 
 // Happens on this computer. A key that two services share needs an answer.
 function recognize(value) {
